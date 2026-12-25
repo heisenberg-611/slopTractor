@@ -1,0 +1,170 @@
+package com.sloptractor.aifeed
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ComponentName
+import android.content.Intent
+import android.graphics.Typeface
+import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+class MainActivity : Activity() {
+
+    private lateinit var keywordStore: KeywordStore
+    private lateinit var statusView: TextView
+    private lateinit var keywordsInput: EditText
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        keywordStore = KeywordStore(this)
+
+        val rootScroll = ScrollView(this)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(24))
+        }
+
+        val titleView = TextView(this).apply {
+            text = "SlopTractor (Feasibility Test)"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTypeface(typeface, Typeface.BOLD)
+        }
+
+        val subtitleView = TextView(this).apply {
+            text = "Tests whether AccessibilityService can detect AI labels on Instagram Reels and YouTube Shorts. Runs locally with no internet permission."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(0, dp(6), 0, dp(16))
+        }
+
+        statusView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, 0, 0, dp(10))
+        }
+
+        val enableButton = Button(this).apply {
+            text = "Enable Accessibility Service"
+            setOnClickListener { showDisclosureDialog() }
+        }
+
+        val keywordsHeader = TextView(this).apply {
+            text = "Keywords (one per line, case-insensitive):"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(22), 0, dp(6))
+        }
+
+        keywordsInput = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 6
+            gravity = Gravity.TOP or Gravity.START
+            setText(keywordStore.getRawKeywordsText())
+        }
+
+        val buttonRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(10), 0, 0)
+        }
+
+        val saveButton = Button(this).apply {
+            text = "Save Keywords"
+            setOnClickListener {
+                val saved = keywordStore.saveRawKeywordsText(keywordsInput.text.toString())
+                keywordsInput.setText(saved.joinToString("\n"))
+                Toast.makeText(
+                    this@MainActivity,
+                    "Saved ${saved.size} keyword(s)",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+
+        val resetButton = Button(this).apply {
+            text = "Reset Defaults"
+            setOnClickListener {
+                val defaults = keywordStore.resetToDefaults()
+                keywordsInput.setText(defaults.joinToString("\n"))
+                Toast.makeText(
+                    this@MainActivity,
+                    "Reset to default keywords",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+
+        buttonRow.addView(saveButton)
+        buttonRow.addView(resetButton)
+
+        container.addView(titleView)
+        container.addView(subtitleView)
+        container.addView(statusView)
+        container.addView(enableButton)
+        container.addView(keywordsHeader)
+        container.addView(keywordsInput)
+        container.addView(buttonRow)
+
+        rootScroll.addView(container)
+        setContentView(rootScroll)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateServiceStatus()
+    }
+
+    private fun showDisclosureDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Accessibility Service Disclosure")
+            .setMessage(
+                "SlopTractor uses Android's AccessibilityService strictly for this local feasibility test:\n\n" +
+                    "• Scope: Only Instagram (com.instagram.android) and YouTube (com.google.android.youtube), and only on Reels/Shorts screens.\n" +
+                    "• Data read: Visible text and content descriptions on screen to match your configured AI keywords (and log under tag AIFEED in debug builds).\n" +
+                    "• Privacy: This app has NO INTERNET permission. Nothing leaves your device.\n" +
+                    "• Gestures: The app never swipes automatically. It only performs a single swipe-up if you tap \"Skip\" on the overlay.\n\n" +
+                    "Note (Android 13+): If the toggle is grayed out for a sideloaded APK, open App Info for SlopTractor → ⋮ menu → Allow restricted settings first.",
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue to Settings") { _, _ ->
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .show()
+    }
+
+    private fun updateServiceStatus() {
+        val enabled = isAccessibilityServiceEnabled()
+        statusView.text = if (enabled) {
+            "Service status: ENABLED"
+        } else {
+            "Service status: DISABLED"
+        }
+    }
+
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val expected = ComponentName(this, AiFeedAccessibilityService::class.java)
+        val enabledServices = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ) ?: return false
+
+        return enabledServices
+            .split(':')
+            .mapNotNull { ComponentName.unflattenFromString(it) }
+            .any { it == expected }
+    }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics,
+        ).toInt()
+}
