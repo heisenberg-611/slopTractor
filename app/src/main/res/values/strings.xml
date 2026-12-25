@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SlopTractor</string>
+    <string name="accessibility_service_label">SlopTractor AI Label Test</string>
+    <string name="accessibility_service_description">Feasibility test: inspects visible text and content descriptions only on Instagram Reels and YouTube Shorts to detect AI labels locally. No internet access. Swipe-up only runs when you tap Skip.</string>
+</resources>
