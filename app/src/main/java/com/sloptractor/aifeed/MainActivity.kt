@@ -22,6 +22,7 @@ class MainActivity : Activity() {
     private lateinit var keywordStore: KeywordStore
     private lateinit var creatorBlocklistStore: CreatorBlocklistStore
     private lateinit var ruleStatsStore: RuleStatsStore
+    private lateinit var overlayPositionStore: OverlayPositionStore
     private lateinit var statusView: TextView
     private lateinit var keywordsInput: EditText
     private lateinit var statsView: TextView
@@ -32,6 +33,7 @@ class MainActivity : Activity() {
         keywordStore = KeywordStore(this)
         creatorBlocklistStore = CreatorBlocklistStore(this)
         ruleStatsStore = RuleStatsStore(this)
+        overlayPositionStore = OverlayPositionStore(this)
 
         val rootScroll = ScrollView(this)
         val container = LinearLayout(this).apply {
@@ -150,10 +152,19 @@ class MainActivity : Activity() {
             }
         }
 
+        val resetPositionButton = Button(this).apply {
+            text = "Reset button position"
+            setOnClickListener {
+                overlayPositionStore.reset()
+                Toast.makeText(this@MainActivity, "Button position reset", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         container.addView(titleView)
         container.addView(subtitleView)
         container.addView(statusView)
         container.addView(enableButton)
+        container.addView(resetPositionButton)
         container.addView(keywordsHeader)
         container.addView(keywordsInput)
         container.addView(buttonRow)
