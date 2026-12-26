@@ -14,19 +14,24 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Manages the small floating TYPE_ACCESSIBILITY_OVERLAY banner shown when a keyword matches.
+ * Manages the floating TYPE_ACCESSIBILITY_OVERLAY views:
+ * 1. Match banner ("Labelled AI" / "AI profile" / "Possibly AI") with Skip / Keep buttons.
+ * 2. Small "Report AI" button shown on Reels/Shorts screens to blocklist a creator handle.
  */
 class OverlayController(private val context: Context) {
 
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    private var overlayView: View? = null
+    private var bannerView: View? = null
+    private var reportButtonView: View? = null
+    private var reportAction: (() -> Unit)? = null
 
-    fun show(
-        matchedKeyword: String,
+    fun showMatchBanner(
+        title: String,
+        matchedRule: String,
         onSkip: () -> Unit,
         onKeep: () -> Unit,
     ) {
-        dismiss()
+        dismissMatchBanner()
 
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -46,26 +51,26 @@ class OverlayController(private val context: Context) {
         }
 
         val titleView = TextView(context).apply {
-            text = "Possibly AI"
+            text = title
             setTextColor(Color.WHITE)
             setTypeface(typeface, Typeface.BOLD)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         }
 
-        val keywordView = TextView(context).apply {
-            text = "\"$matchedKeyword\""
+        val ruleView = TextView(context).apply {
+            text = matchedRule
             setTextColor(Color.rgb(255, 209, 102))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         }
 
         textColumn.addView(titleView)
-        textColumn.addView(keywordView)
+        textColumn.addView(ruleView)
 
         val skipButton = makeActionButton(
             label = "Skip",
             bgColor = Color.rgb(220, 53, 69),
             onClick = {
-                dismiss()
+                dismissMatchBanner()
                 onSkip()
             },
         )
@@ -74,7 +79,7 @@ class OverlayController(private val context: Context) {
             label = "Keep",
             bgColor = Color.rgb(72, 76, 86),
             onClick = {
-                dismiss()
+                dismissMatchBanner()
                 onKeep()
             },
         ).apply {
@@ -105,16 +110,73 @@ class OverlayController(private val context: Context) {
 
         runCatching {
             windowManager.addView(root, params)
-            overlayView = root
+            bannerView = root
         }
     }
 
-    fun dismiss() {
-        val view = overlayView ?: return
-        overlayView = null
+    fun dismissMatchBanner() {
+        val view = bannerView ?: return
+        bannerView = null
         runCatching {
             windowManager.removeViewImmediate(view)
         }
+    }
+
+    fun showReportButton(onReportClick: () -> Unit) {
+        reportAction = onReportClick
+        if (reportButtonView != null) return
+
+        val button = Button(context).apply {
+            text = "Report AI"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            minHeight = 0
+            minWidth = 0
+            minimumHeight = 0
+            minimumWidth = 0
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(195, 30, 30, 36))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.argb(110, 255, 255, 255))
+            }
+            elevation = dp(4).toFloat()
+            setOnClickListener { reportAction?.invoke() }
+        }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = dp(10)
+            y = dp(132)
+        }
+
+        runCatching {
+            windowManager.addView(button, params)
+            reportButtonView = button
+        }
+    }
+
+    fun dismissReportButton() {
+        reportAction = null
+        val view = reportButtonView ?: return
+        reportButtonView = null
+        runCatching {
+            windowManager.removeViewImmediate(view)
+        }
+    }
+
+    fun dismissAll() {
+        dismissMatchBanner()
+        dismissReportButton()
     }
 
     private fun makeActionButton(
