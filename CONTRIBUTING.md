@@ -1,0 +1,29 @@
+# Contributing to SlopTractor
+
+Thanks for helping improve SlopTractor! Because this project uses Android's `AccessibilityService`, we keep the codebase small, auditable, and strictly privacy-preserving.
+
+## Core Principles
+
+1. **No `INTERNET` permission** — All detection, blocklists, and counters must remain 100% local on-device. Do not add network permissions, analytics, or telemetry SDKs.
+2. **Minimal dependencies** — Keep runtime dependencies at zero (Android framework APIs only) unless there is a compelling reason.
+3. **Pure Kotlin logic with unit tests** — Put matching rules, screen classification, handle extraction, and session deduplication in `app/src/main/java/com/sloptractor/aifeed/logic/` with JUnit 4 tests in `app/src/test/`.
+4. **Never swipe unexpectedly** — Auto-skip must remain opt-in and off by default.
+
+## Useful Ways to Contribute
+
+- **Localized AI disclosure strings**: Instagram and YouTube localize `"AI content"`, `"AI-generated profile"`, and `"AI: Content was made with AI"` per device language. Share `AIFEED` debug Logcat snippets from non-English devices in an issue or PR.
+- **Screen-detection updates**: If an Instagram or YouTube update renames internal Reels/Shorts view IDs, update `FeedScreenDetector.kt` and add a unit test.
+- **False-positive fixes**: If platform UI chrome (like `"Translate with AI"`) triggers a false match, add a regression test in `RuleMatchingAndBlocklistTest.kt`.
+
+## Development Workflow
+
+1. Fork the repository and create a feature branch:
+   ```bash
+   git checkout -b fix/my-change
+   ```
+2. Make focused changes and add unit tests for any logic change.
+3. Verify tests pass and no permissions were added:
+   ```bash
+   ./gradlew testDebugUnitTest assembleDebug
+   ```
+4. Open a pull request describing what you changed and how you tested it on a real device (including Android version and Instagram/YouTube app behavior if relevant).
