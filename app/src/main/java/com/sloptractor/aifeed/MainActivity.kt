@@ -14,6 +14,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
@@ -160,11 +161,30 @@ class MainActivity : Activity() {
             }
         }
 
+        val autoSkipSwitch = Switch(this).apply {
+            text = "Auto-skip matched AI content"
+            isChecked = keywordStore.isAutoSkipEnabled()
+            setPadding(0, dp(14), 0, dp(4))
+            setOnCheckedChangeListener { _, isChecked ->
+                keywordStore.setAutoSkipEnabled(isChecked)
+                val msg = if (isChecked) "Auto-skip enabled" else "Auto-skip disabled"
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        val autoSkipHint = TextView(this).apply {
+            text = "Off by default. When on, matched AI videos swipe up automatically instead of waiting for Skip/Keep."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, 0, 0, dp(8))
+        }
+
         container.addView(titleView)
         container.addView(subtitleView)
         container.addView(statusView)
         container.addView(enableButton)
         container.addView(resetPositionButton)
+        container.addView(autoSkipSwitch)
+        container.addView(autoSkipHint)
         container.addView(keywordsHeader)
         container.addView(keywordsInput)
         container.addView(buttonRow)
@@ -211,7 +231,7 @@ class MainActivity : Activity() {
                     "• Scope: Only Instagram (com.instagram.android) and YouTube (com.google.android.youtube), and only on Reels/Shorts screens.\n" +
                     "• Data read: Visible text and content descriptions on screen to match official AI labels, reported creators, and your configured keywords (and log under tag AIFEED in debug builds).\n" +
                     "• Privacy: This app has NO INTERNET permission. Nothing leaves your device.\n" +
-                    "• Gestures: The app never swipes automatically. It only performs a single swipe-up if you tap \"Skip\" on the overlay.\n\n" +
+                    "• Gestures: By default the app never swipes automatically and only swipes up when you tap \"Skip\". If you turn on Auto-skip, matched AI videos swipe up automatically.\n\n" +
                     "Note (Android 13+): If the toggle is grayed out for a sideloaded APK, open App Info for SlopTractor → ⋮ menu → Allow restricted settings first.",
             )
             .setNegativeButton("Cancel", null)

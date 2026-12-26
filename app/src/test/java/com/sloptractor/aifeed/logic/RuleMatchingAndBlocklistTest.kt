@@ -154,4 +154,36 @@ class RuleMatchingAndBlocklistTest {
         assertEquals("Possibly AI", match.overlayTitle)
         assertEquals("Reported: @lofipixels.ai", match.ruleKey)
     }
+
+    @Test
+    fun retriggersIfSameContentComesAgainLater() {
+        val tracker = VideoSessionTracker()
+
+        val first = tracker.onVideoObserved(
+            TargetApp.INSTAGRAM,
+            listOf("@ai_creator", "AI content", "Cool sunset"),
+        )!!
+        tracker.markOverlayShownOrDismissed(first.videoId)
+
+        // Still on the same video: must not retrigger.
+        val stillSame = tracker.onVideoObserved(
+            TargetApp.INSTAGRAM,
+            listOf("@ai_creator", "AI content", "Cool sunset"),
+        )!!
+        assertEquals(true, stillSame.overlayAlreadyHandled)
+
+        // Move to a different video.
+        tracker.onVideoObserved(
+            TargetApp.INSTAGRAM,
+            listOf("@other_creator", "Funny cat video"),
+        )
+
+        // Same content comes up again later: must trigger again.
+        val returned = tracker.onVideoObserved(
+            TargetApp.INSTAGRAM,
+            listOf("@ai_creator", "AI content", "Cool sunset"),
+        )!!
+        assertEquals(true, returned.isNewVideo)
+        assertEquals(false, returned.overlayAlreadyHandled)
+    }
 }

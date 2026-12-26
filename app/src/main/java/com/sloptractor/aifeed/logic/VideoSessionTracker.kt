@@ -2,16 +2,18 @@ package com.sloptractor.aifeed.logic
 
 /**
  * Tracks the currently playing video on Reels/Shorts so that:
- * 1. Each new video is logged once.
- * 2. The "Possibly AI" overlay is never shown twice for the same video,
- *    even if minor UI elements (like an expanded caption or late-loading badge) change.
+ * 1. Each new video is logged once while active.
+ * 2. The overlay (or auto-skip) never triggers twice while staying on the same video,
+ *    even if minor UI elements change.
+ * 3. If the user leaves a video and the same content comes up again later, it is treated
+ *    as a fresh appearance and can be flagged/skipped again.
  */
 class VideoSessionTracker {
 
     private var currentApp: TargetApp? = null
     private var currentVideoId: String? = null
     private var currentVideoLabels: MutableSet<String> = LinkedHashSet()
-    private val handledVideoIds: LinkedHashSet<String> = LinkedHashSet()
+    private var currentVideoHandled: Boolean = false
 
     data class UpdateResult(
         val videoId: String,
@@ -33,7 +35,7 @@ class VideoSessionTracker {
             return UpdateResult(
                 videoId = id,
                 isNewVideo = false,
-                overlayAlreadyHandled = handledVideoIds.contains(id),
+                overlayAlreadyHandled = currentVideoHandled,
             )
         }
 
@@ -41,22 +43,18 @@ class VideoSessionTracker {
         currentApp = app
         currentVideoId = newId
         currentVideoLabels = LinkedHashSet(distinctive)
+        currentVideoHandled = false
 
         return UpdateResult(
             videoId = newId,
             isNewVideo = true,
-            overlayAlreadyHandled = handledVideoIds.contains(newId),
+            overlayAlreadyHandled = false,
         )
     }
 
     fun markOverlayShownOrDismissed(videoId: String) {
-        handledVideoIds.add(videoId)
-        if (handledVideoIds.size > MAX_HISTORY) {
-            val iterator = handledVideoIds.iterator()
-            if (iterator.hasNext()) {
-                iterator.next()
-                iterator.remove()
-            }
+        if (videoId == currentVideoId) {
+            currentVideoHandled = true
         }
     }
 
@@ -64,6 +62,7 @@ class VideoSessionTracker {
         currentApp = null
         currentVideoId = null
         currentVideoLabels.clear()
+        currentVideoHandled = false
     }
 
     private fun extractDistinctiveLabels(labels: List<String>): Set<String> {
@@ -101,7 +100,6 @@ class VideoSessionTracker {
     }
 
     companion object {
-        private const val MAX_HISTORY = 200
         private const val SAME_VIDEO_OVERLAP_THRESHOLD = 0.5
         private val TIMECODE_REGEX = Regex("""^\d{1,2}:\d{2}(:\d{2})?$""")
         private val COMPACT_NUMBER_REGEX = Regex("""^\d+([.,]\d+)?[KkMmBb]?$""")
