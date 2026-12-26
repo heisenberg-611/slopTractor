@@ -36,6 +36,7 @@ captures/
 *.log
 *.jks
 *.keystore
+keystore.properties
 
 # macOS
 .DS_Store
