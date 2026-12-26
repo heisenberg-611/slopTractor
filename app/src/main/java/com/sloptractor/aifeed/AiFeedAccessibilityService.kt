@@ -90,20 +90,11 @@ class AiFeedAccessibilityService : AccessibilityService() {
             activeVideoId = update.videoId
             activeCreatorHandle = creatorHandle
 
-            if (creatorHandle != null) {
-                overlayController.showReportButton { onReportCurrentCreator() }
-            } else {
-                overlayController.dismissReportButton()
+            if (update.isNewVideo && BuildConfig.DEBUG) {
+                logVisibleNodes(app, nodes)
             }
 
-            if (update.isNewVideo) {
-                // Hide any overlay left over from the previous video.
-                overlayController.dismissMatchBanner()
-                if (BuildConfig.DEBUG) {
-                    logVisibleNodes(app, nodes)
-                }
-            }
-
+            var shownMatchOnThisScan = false
             if (!update.overlayAlreadyHandled) {
                 val keywords = keywordStore.getKeywords()
                 val blockedCreators = creatorBlocklistStore.getBlockedHandles(app)
@@ -115,6 +106,18 @@ class AiFeedAccessibilityService : AccessibilityService() {
                 )
                 if (match != null) {
                     showBannerForMatch(update.videoId, match)
+                    shownMatchOnThisScan = true
+                }
+            }
+
+            if (!shownMatchOnThisScan) {
+                if (update.isNewVideo) {
+                    overlayController.dismissMatch()
+                }
+                if (creatorHandle != null) {
+                    overlayController.showReportOnly { onReportCurrentCreator() }
+                } else if (update.isNewVideo) {
+                    overlayController.dismissAll()
                 }
             }
         } finally {
@@ -125,7 +128,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
 
     private fun showBannerForMatch(videoId: String, match: MatchResult) {
         sessionTracker.markOverlayShownOrDismissed(videoId)
-        overlayController.showMatchBanner(
+        overlayController.showMatch(
             title = match.overlayTitle,
             matchedRule = match.ruleKey,
             onSkip = {
@@ -135,6 +138,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
             onKeep = {
                 ruleStatsStore.recordKeep(match.ruleKey)
             },
+            onReportClick = { onReportCurrentCreator() },
         )
     }
 
