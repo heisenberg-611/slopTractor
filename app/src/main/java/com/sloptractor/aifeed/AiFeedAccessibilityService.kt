@@ -8,25 +8,36 @@ import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
 import com.sloptractor.aifeed.logic.AiLabelMatcher
+import com.sloptractor.aifeed.logic.CreatorHandleExtractor
 import com.sloptractor.aifeed.logic.FeedScreenDetector
+import com.sloptractor.aifeed.logic.MatchResult
 import com.sloptractor.aifeed.logic.NodeSnapshot
+import com.sloptractor.aifeed.logic.RuleType
 import com.sloptractor.aifeed.logic.TargetApp
 import com.sloptractor.aifeed.logic.VideoSessionTracker
 
 class AiFeedAccessibilityService : AccessibilityService() {
 
     private lateinit var keywordStore: KeywordStore
+    private lateinit var creatorBlocklistStore: CreatorBlocklistStore
+    private lateinit var ruleStatsStore: RuleStatsStore
     private lateinit var overlayController: OverlayController
     private val sessionTracker = VideoSessionTracker()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var pendingPackageName: String? = null
+    private var activeApp: TargetApp? = null
+    private var activeVideoId: String? = null
+    private var activeCreatorHandle: String? = null
     private val scanRunnable = Runnable { inspectActiveWindow() }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         keywordStore = KeywordStore(this)
+        creatorBlocklistStore = CreatorBlocklistStore(this)
+        ruleStatsStore = RuleStatsStore(this)
         overlayController = OverlayController(this)
     }
 
@@ -73,10 +84,21 @@ class AiFeedAccessibilityService : AccessibilityService() {
 
             val visibleLabels = FeedScreenDetector.extractVisibleLabels(nodes)
             val update = sessionTracker.onVideoObserved(app, visibleLabels) ?: return
+            val creatorHandle = CreatorHandleExtractor.extractHandle(app, nodes)
+
+            activeApp = app
+            activeVideoId = update.videoId
+            activeCreatorHandle = creatorHandle
+
+            if (creatorHandle != null) {
+                overlayController.showReportButton { onReportCurrentCreator() }
+            } else {
+                overlayController.dismissReportButton()
+            }
 
             if (update.isNewVideo) {
                 // Hide any overlay left over from the previous video.
-                overlayController.dismiss()
+                overlayController.dismissMatchBanner()
                 if (BuildConfig.DEBUG) {
                     logVisibleNodes(app, nodes)
                 }
@@ -84,20 +106,57 @@ class AiFeedAccessibilityService : AccessibilityService() {
 
             if (!update.overlayAlreadyHandled) {
                 val keywords = keywordStore.getKeywords()
-                val matched = AiLabelMatcher.findMatch(visibleLabels, keywords)
-                if (matched != null) {
-                    sessionTracker.markOverlayShownOrDismissed(update.videoId)
-                    overlayController.show(
-                        matchedKeyword = matched,
-                        onSkip = { performSingleSwipeUp() },
-                        onKeep = { /* Overlay already dismissed and video marked handled. */ },
-                    )
+                val blockedCreators = creatorBlocklistStore.getBlockedHandles(app)
+                val match = AiLabelMatcher.matchNodes(
+                    nodes = nodes,
+                    keywords = keywords,
+                    creatorHandle = creatorHandle,
+                    blockedCreators = blockedCreators,
+                )
+                if (match != null) {
+                    showBannerForMatch(update.videoId, match)
                 }
             }
         } finally {
             @Suppress("DEPRECATION")
             root.recycle()
         }
+    }
+
+    private fun showBannerForMatch(videoId: String, match: MatchResult) {
+        sessionTracker.markOverlayShownOrDismissed(videoId)
+        overlayController.showMatchBanner(
+            title = match.overlayTitle,
+            matchedRule = match.ruleKey,
+            onSkip = {
+                ruleStatsStore.recordSkip(match.ruleKey)
+                performSingleSwipeUp()
+            },
+            onKeep = {
+                ruleStatsStore.recordKeep(match.ruleKey)
+            },
+        )
+    }
+
+    private fun onReportCurrentCreator() {
+        val app = activeApp ?: return
+        val handle = activeCreatorHandle
+        if (handle.isNullOrBlank()) {
+            Toast.makeText(this, "Creator handle not readable on this video", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val saved = creatorBlocklistStore.addCreator(app, handle) ?: return
+        Toast.makeText(this, "Reported @$saved as AI", Toast.LENGTH_SHORT).show()
+
+        val videoId = activeVideoId ?: return
+        val reportMatch = MatchResult(
+            ruleType = RuleType.BLOCKED_CREATOR,
+            matchedRule = "@$saved",
+            overlayTitle = AiLabelMatcher.OVERLAY_POSSIBLY_AI,
+            ruleKey = "Reported: @$saved",
+        )
+        showBannerForMatch(videoId, reportMatch)
     }
 
     private fun collectVisibleNodes(
@@ -175,9 +234,12 @@ class AiFeedAccessibilityService : AccessibilityService() {
 
     private fun clearActiveSession() {
         mainHandler.removeCallbacks(scanRunnable)
+        activeApp = null
+        activeVideoId = null
+        activeCreatorHandle = null
         sessionTracker.resetActiveVideo()
         if (::overlayController.isInitialized) {
-            overlayController.dismiss()
+            overlayController.dismissAll()
         }
     }
 

@@ -20,12 +20,18 @@ import android.widget.Toast
 class MainActivity : Activity() {
 
     private lateinit var keywordStore: KeywordStore
+    private lateinit var creatorBlocklistStore: CreatorBlocklistStore
+    private lateinit var ruleStatsStore: RuleStatsStore
     private lateinit var statusView: TextView
     private lateinit var keywordsInput: EditText
+    private lateinit var statsView: TextView
+    private lateinit var blocklistView: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         keywordStore = KeywordStore(this)
+        creatorBlocklistStore = CreatorBlocklistStore(this)
+        ruleStatsStore = RuleStatsStore(this)
 
         val rootScroll = ScrollView(this)
         val container = LinearLayout(this).apply {
@@ -57,7 +63,7 @@ class MainActivity : Activity() {
         }
 
         val keywordsHeader = TextView(this).apply {
-            text = "Keywords (one per line, case-insensitive):"
+            text = "User Keywords & Hashtags (one per line, case-insensitive):"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTypeface(typeface, Typeface.BOLD)
             setPadding(0, dp(22), 0, dp(6))
@@ -104,6 +110,46 @@ class MainActivity : Activity() {
         buttonRow.addView(saveButton)
         buttonRow.addView(resetButton)
 
+        val statsHeader = TextView(this).apply {
+            text = "Skip / Keep Counters (per rule):"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(22), 0, dp(6))
+        }
+
+        statsView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        }
+
+        val resetStatsButton = Button(this).apply {
+            text = "Reset Counters"
+            setOnClickListener {
+                ruleStatsStore.reset()
+                updateStatsAndBlocklist()
+                Toast.makeText(this@MainActivity, "Counters reset", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        val blocklistHeader = TextView(this).apply {
+            text = "Reported AI Creators (local blocklist):"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(20), 0, dp(6))
+        }
+
+        blocklistView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        }
+
+        val clearBlocklistButton = Button(this).apply {
+            text = "Clear Blocklist"
+            setOnClickListener {
+                creatorBlocklistStore.clear()
+                updateStatsAndBlocklist()
+                Toast.makeText(this@MainActivity, "Blocklist cleared", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         container.addView(titleView)
         container.addView(subtitleView)
         container.addView(statusView)
@@ -111,6 +157,12 @@ class MainActivity : Activity() {
         container.addView(keywordsHeader)
         container.addView(keywordsInput)
         container.addView(buttonRow)
+        container.addView(statsHeader)
+        container.addView(statsView)
+        container.addView(resetStatsButton)
+        container.addView(blocklistHeader)
+        container.addView(blocklistView)
+        container.addView(clearBlocklistButton)
 
         rootScroll.addView(container)
         setContentView(rootScroll)
@@ -119,6 +171,25 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         updateServiceStatus()
+        updateStatsAndBlocklist()
+    }
+
+    private fun updateStatsAndBlocklist() {
+        val stats = ruleStatsStore.getAllStats()
+        statsView.text = if (stats.isEmpty()) {
+            "No Skip/Keep actions recorded yet."
+        } else {
+            stats.joinToString("\n") { stat ->
+                "• ${stat.ruleKey} — Skip: ${stat.skips} | Keep: ${stat.keeps}"
+            }
+        }
+
+        val blocked = creatorBlocklistStore.getAllEntriesFormatted()
+        blocklistView.text = if (blocked.isEmpty()) {
+            "None reported yet. Tap \"Report AI\" on any Reel or Short to add its creator."
+        } else {
+            blocked.joinToString("\n") { "• $it" }
+        }
     }
 
     private fun showDisclosureDialog() {
@@ -127,7 +198,7 @@ class MainActivity : Activity() {
             .setMessage(
                 "SlopTractor uses Android's AccessibilityService strictly for this local feasibility test:\n\n" +
                     "• Scope: Only Instagram (com.instagram.android) and YouTube (com.google.android.youtube), and only on Reels/Shorts screens.\n" +
-                    "• Data read: Visible text and content descriptions on screen to match your configured AI keywords (and log under tag AIFEED in debug builds).\n" +
+                    "• Data read: Visible text and content descriptions on screen to match official AI labels, reported creators, and your configured keywords (and log under tag AIFEED in debug builds).\n" +
                     "• Privacy: This app has NO INTERNET permission. Nothing leaves your device.\n" +
                     "• Gestures: The app never swipes automatically. It only performs a single swipe-up if you tap \"Skip\" on the overlay.\n\n" +
                     "Note (Android 13+): If the toggle is grayed out for a sideloaded APK, open App Info for SlopTractor → ⋮ menu → Allow restricted settings first.",

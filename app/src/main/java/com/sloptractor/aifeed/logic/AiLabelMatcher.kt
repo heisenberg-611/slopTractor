@@ -1,9 +1,41 @@
 package com.sloptractor.aifeed.logic
 
+enum class RuleType {
+    OFFICIAL_LABEL,
+    AI_PROFILE,
+    BLOCKED_CREATOR,
+    KEYWORD,
+}
+
+data class MatchResult(
+    val ruleType: RuleType,
+    val matchedRule: String,
+    val overlayTitle: String,
+    val ruleKey: String,
+)
+
 /**
- * Pure Kotlin matcher for detecting AI disclosure keywords in visible text and content descriptions.
+ * Pure Kotlin matcher for detecting AI disclosure labels, blocklisted creators,
+ * and user-configured keywords/hashtags.
  */
 object AiLabelMatcher {
+
+    const val OVERLAY_LABELLED_AI = "Labelled AI"
+    const val OVERLAY_AI_PROFILE = "AI profile"
+    const val OVERLAY_POSSIBLY_AI = "Possibly AI"
+
+    const val OFFICIAL_INSTAGRAM_AI_CONTENT = "AI content"
+    const val OFFICIAL_INSTAGRAM_AI_PROFILE = "AI-generated profile"
+    const val OFFICIAL_YOUTUBE_AI_LABEL = "AI: Content was made with AI"
+
+    val OFFICIAL_CONTENT_LABELS: List<String> = listOf(
+        OFFICIAL_INSTAGRAM_AI_CONTENT,
+        OFFICIAL_YOUTUBE_AI_LABEL,
+    )
+
+    val OFFICIAL_PROFILE_LABELS: List<String> = listOf(
+        OFFICIAL_INSTAGRAM_AI_PROFILE,
+    )
 
     val DEFAULT_KEYWORDS: List<String> = listOf(
         "AI-generated",
@@ -34,7 +66,7 @@ object AiLabelMatcher {
     }
 
     /**
-     * Returns the first configured keyword found (case-insensitive substring match)
+     * Legacy helper: returns the first configured keyword found (case-insensitive substring match)
      * in any of [texts], or null if none match.
      */
     fun findMatch(texts: Iterable<String>, keywords: List<String>): String? {
@@ -54,4 +86,97 @@ object AiLabelMatcher {
         }
         return null
     }
+
+    /**
+     * Structured matching with two distinct rule types (plus optional local creator blocklist):
+     * 1. Official labels: exact match (case-insensitive) on contentDescription only,
+     *    requiring node.text to be blank so captions duplicating text into contentDescription
+     *    cannot count as official platform badges.
+     * 2. Local reported creator blocklist (matched against extracted creator handle).
+     * 3. User keywords/hashtags: case-insensitive substring match in visible captions/titles.
+     */
+    fun matchNodes(
+        nodes: List<NodeSnapshot>,
+        keywords: List<String>,
+        creatorHandle: String? = null,
+        blockedCreators: Set<String> = emptySet(),
+    ): MatchResult? {
+        // 1a. Official content labels (exact match on contentDescription, blank text).
+        for (node in nodes) {
+            if (!node.text.isNullOrBlank()) continue
+            val desc = node.contentDescription?.trim() ?: continue
+            if (desc.isEmpty()) continue
+
+            val officialContent = OFFICIAL_CONTENT_LABELS.firstOrNull {
+                desc.equals(it, ignoreCase = true)
+            }
+            if (officialContent != null) {
+                return MatchResult(
+                    ruleType = RuleType.OFFICIAL_LABEL,
+                    matchedRule = officialContent,
+                    overlayTitle = OVERLAY_LABELLED_AI,
+                    ruleKey = "Official: $officialContent",
+                )
+            }
+
+            val officialProfile = OFFICIAL_PROFILE_LABELS.firstOrNull {
+                desc.equals(it, ignoreCase = true)
+            }
+            if (officialProfile != null) {
+                return MatchResult(
+                    ruleType = RuleType.AI_PROFILE,
+                    matchedRule = officialProfile,
+                    overlayTitle = OVERLAY_AI_PROFILE,
+                    ruleKey = "Profile: $officialProfile",
+                )
+            }
+        }
+
+        // 2. Local creator blocklist.
+        val normalizedHandle = creatorHandle?.trim()?.removePrefix("@")?.lowercase()
+        if (!normalizedHandle.isNullOrEmpty() && blockedCreators.contains(normalizedHandle)) {
+            return MatchResult(
+                ruleType = RuleType.BLOCKED_CREATOR,
+                matchedRule = "@$normalizedHandle",
+                overlayTitle = OVERLAY_POSSIBLY_AI,
+                ruleKey = "Reported: @$normalizedHandle",
+            )
+        }
+
+        // 3. User keywords and hashtags contained in captions or titles.
+        val captionOrTitleTexts = extractCaptionAndTitleTexts(nodes)
+        val matchedKeyword = findMatch(captionOrTitleTexts, keywords)
+        if (matchedKeyword != null) {
+            return MatchResult(
+                ruleType = RuleType.KEYWORD,
+                matchedRule = matchedKeyword,
+                overlayTitle = OVERLAY_POSSIBLY_AI,
+                ruleKey = "Keyword: $matchedKeyword",
+            )
+        }
+
+        return null
+    }
+
+    /**
+     * Extracts text candidates for keyword/hashtag matching, skipping known non-caption
+     * system chrome like "Translate with AI".
+     */
+    private fun extractCaptionAndTitleTexts(nodes: List<NodeSnapshot>): List<String> {
+        val result = LinkedHashSet<String>()
+        for (node in nodes) {
+            val text = node.text?.trim()
+            if (!text.isNullOrEmpty() && !isIgnoredChrome(text)) {
+                result.add(text)
+            }
+            val desc = node.contentDescription?.trim()
+            if (!desc.isNullOrEmpty() && !isIgnoredChrome(desc)) {
+                result.add(desc)
+            }
+        }
+        return result.toList()
+    }
+
+    private fun isIgnoredChrome(value: String): Boolean =
+        value.equals("Translate with AI", ignoreCase = true)
 }
