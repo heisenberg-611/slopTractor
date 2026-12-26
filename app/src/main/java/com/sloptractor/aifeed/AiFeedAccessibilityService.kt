@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -31,6 +32,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
     private var activeApp: TargetApp? = null
     private var activeVideoId: String? = null
     private var activeCreatorHandle: String? = null
+    private var lastAutoSkipTimeMs: Long = 0L
     private val scanRunnable = Runnable { inspectActiveWindow() }
 
     override fun onServiceConnected() {
@@ -105,8 +107,23 @@ class AiFeedAccessibilityService : AccessibilityService() {
                     blockedCreators = blockedCreators,
                 )
                 if (match != null) {
-                    showBannerForMatch(update.videoId, match)
-                    shownMatchOnThisScan = true
+                    if (keywordStore.isAutoSkipEnabled()) {
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastAutoSkipTimeMs >= AUTO_SKIP_COOLDOWN_MS) {
+                            lastAutoSkipTimeMs = now
+                            sessionTracker.markOverlayShownOrDismissed(update.videoId)
+                            overlayController.dismissMatch()
+                            ruleStatsStore.recordSkip(match.ruleKey)
+                            if (BuildConfig.DEBUG) {
+                                Log.d(LOG_TAG, "[${app.displayName}] Auto-skipped (${match.ruleKey})")
+                            }
+                            performSingleSwipeUp()
+                            shownMatchOnThisScan = true
+                        }
+                    } else {
+                        showBannerForMatch(update.videoId, match)
+                        shownMatchOnThisScan = true
+                    }
                 }
             }
 
@@ -250,6 +267,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
     companion object {
         private const val LOG_TAG = "AIFEED"
         private const val SCAN_DEBOUNCE_MS = 350L
+        private const val AUTO_SKIP_COOLDOWN_MS = 1200L
         private const val SWIPE_DURATION_MS = 260L
         private const val MAX_TREE_DEPTH = 64
         private const val MAX_NODES = 600

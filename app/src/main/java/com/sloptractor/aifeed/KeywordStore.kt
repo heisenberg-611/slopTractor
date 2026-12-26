@@ -29,8 +29,15 @@ class KeywordStore(context: Context) {
         return defaults
     }
 
+    fun isAutoSkipEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_SKIP, false)
+
+    fun setAutoSkipEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_SKIP, enabled).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "sloptractor_prefs"
         private const val KEY_KEYWORDS = "keywords_v1"
+        private const val KEY_AUTO_SKIP = "auto_skip_enabled"
     }
 }
