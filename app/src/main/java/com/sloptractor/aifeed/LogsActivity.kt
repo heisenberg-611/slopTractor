@@ -157,6 +157,7 @@ class LogsActivity : SubScreenActivity(R.layout.activity_logs, R.string.logs_hea
     private fun exportHeader(): String {
         val zone = ZoneId.systemDefault()
         val keywordStore = KeywordStore(this)
+        val pill = PillSettingsStore(this)
         val from = if (exportFromMs == 0L) "start" else DiagnosticLogFormat.formatTime(exportFromMs, zone)
         return listOf(
             "SlopTractor ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE})",
@@ -164,6 +165,7 @@ class LogsActivity : SubScreenActivity(R.layout.activity_logs, R.string.logs_hea
             "Language: ${Locale.getDefault().toLanguageTag()}",
             TargetApp.entries.joinToString { "${it.displayName} ${versionOf(it.packageName)}" },
             "Auto-skip: ${if (keywordStore.isAutoSkipEnabled()) "on" else "off"}",
+            "Pill: ${pill.visibility}, ${pill.style}, paused=${pill.isPaused()}",
             "Keywords: ${keywordStore.getKeywords().joinToString(" | ")}",
             "Range: $from to ${DiagnosticLogFormat.formatTime(exportToMs, zone)}",
         ).joinToString("\n")

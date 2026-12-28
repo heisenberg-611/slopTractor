@@ -20,6 +20,7 @@ import com.sloptractor.aifeed.logic.NodeSnapshot
 import com.sloptractor.aifeed.logic.ScanThrottle
 import com.sloptractor.aifeed.logic.TargetApp
 import com.sloptractor.aifeed.logic.VideoSessionTracker
+import java.util.concurrent.Executors
 
 class AiFeedAccessibilityService : AccessibilityService() {
 
@@ -32,9 +33,22 @@ class AiFeedAccessibilityService : AccessibilityService() {
     private val scanThrottle = ScanThrottle(SCAN_DEBOUNCE_MS, SCAN_MAX_WAIT_MS, SCAN_HARD_LIMIT_MS)
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /**
+     * Reads the screen. Every node read waits for the other app's main thread, so doing it on our
+     * main thread would freeze the pill.
+     */
+    private val screenReader = Executors.newSingleThreadExecutor()
+
+    // Raised to discard reads that were started before the situation changed.
+    private var readGeneration = 0
+    private var isScanRunning = false
+    private var isScanWanted = false
+
+    @Volatile
     private var pendingPackageName: String? = null
     private var isSessionActive = false
     private var creatorRetries = 0
+    // Only used on the screenReader thread.
     private var lastUnrecognisedIds: List<String>? = null
     private var lastAutoSkipTimeMs: Long = 0L
     private var swipeBusyUntilMs: Long = 0L
@@ -79,6 +93,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         clearActiveSession()
+        screenReader.shutdown()
         super.onDestroy()
     }
 
@@ -87,18 +102,38 @@ class AiFeedAccessibilityService : AccessibilityService() {
      * announces this, because events from every other app are filtered out by the service config.
      */
     private fun checkStillInTargetApp() {
-        val root = activeRoot()
-        val activePkg = root?.packageName?.toString()
-        @Suppress("DEPRECATION")
-        root?.recycle()
-
-        missingRootChecks = if (activePkg == null) missingRootChecks + 1 else 0
-        val hasLeft = if (activePkg == null) {
-            missingRootChecks >= MAX_MISSING_ROOT_CHECKS
-        } else {
-            TargetApp.fromPackageName(activePkg) == null
+        readInBackground(::readActivePackage) { activePkg ->
+            missingRootChecks = if (activePkg == null) missingRootChecks + 1 else 0
+            val hasLeft = if (activePkg == null) {
+                missingRootChecks >= MAX_MISSING_ROOT_CHECKS
+            } else {
+                TargetApp.fromPackageName(activePkg) == null
+            }
+            if (hasLeft) clearActiveSession() else scheduleForegroundCheck()
         }
-        if (hasLeft) clearActiveSession() else scheduleForegroundCheck()
+    }
+
+    private fun readActivePackage(): String? {
+        val root = activeRoot() ?: return null
+        val name = root.packageName?.toString()
+        @Suppress("DEPRECATION")
+        root.recycle()
+        return name
+    }
+
+    /** Runs [read] off the main thread and hands its result to [onResult] on the main thread. */
+    private fun <T> readInBackground(read: () -> T, onResult: (T) -> Unit) {
+        val generation = readGeneration
+        screenReader.execute {
+            val result = read()
+            mainHandler.post { if (generation == readGeneration) onResult(result) }
+        }
+    }
+
+    private fun discardRunningReads() {
+        readGeneration++
+        isScanRunning = false
+        isScanWanted = false
     }
 
     /**
@@ -130,7 +165,29 @@ class AiFeedAccessibilityService : AccessibilityService() {
             return
         }
 
-        val feed = when (val screen = readScreen()) {
+        if (isScanRunning) {
+            isScanWanted = true
+            return
+        }
+
+        isScanRunning = true
+        readInBackground(::readScreen) { screen ->
+            isScanRunning = false
+            if (isScanWanted) {
+                isScanWanted = false
+                scheduleScan(SCAN_DEBOUNCE_MS)
+            }
+            onScreenRead(screen)
+        }
+    }
+
+    private fun onScreenRead(screen: ScreenRead) {
+        // Acting on a scan can replace the pill, which must not happen under the finger.
+        if (overlayController.isBusy) {
+            scheduleScan(TOUCH_RECHECK_MS)
+            return
+        }
+        val feed = when (screen) {
             ScreenRead.Unavailable -> return
             ScreenRead.OtherScreen -> {
                 clearActiveSession()
@@ -278,7 +335,10 @@ class AiFeedAccessibilityService : AccessibilityService() {
      * Reads the screen again: the last scan may still describe the previous video.
      */
     private fun onReportCurrentCreator() {
-        val feed = readScreen() as? ScreenRead.Feed
+        readInBackground(::readScreen) { screen -> report(screen as? ScreenRead.Feed) }
+    }
+
+    private fun report(feed: ScreenRead.Feed?) {
         val creator = feed?.creator as? CreatorLookup.Found
         val saved = creator?.let { creatorBlocklistStore.addCreator(feed.app, it.handle) }
         if (saved == null) {
@@ -366,6 +426,9 @@ class AiFeedAccessibilityService : AccessibilityService() {
      */
     private fun swipeToNextVideo(onCompleted: () -> Unit = {}) {
         cancelPendingSwipe()
+        // Running reads describe the video being left; a second Report tap must not swipe twice.
+        discardRunningReads()
+        scheduleForegroundCheck()
         overlayController.dismissAll()
 
         val swipe = Runnable {
@@ -411,6 +474,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
         mainHandler.removeCallbacks(scanRunnable)
         mainHandler.removeCallbacks(foregroundCheckRunnable)
         cancelPendingSwipe()
+        discardRunningReads()
         scanThrottle.reset()
         missingRootChecks = 0
         isSessionActive = false
@@ -426,6 +490,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
         private const val SCAN_DEBOUNCE_MS = 200L
         private const val SCAN_MAX_WAIT_MS = 500L
         private const val SCAN_HARD_LIMIT_MS = 1500L
+        private const val TOUCH_RECHECK_MS = 150L
         private const val CREATOR_RETRY_MS = 200L
         private const val MAX_CREATOR_RETRIES = 10
         private const val FOREGROUND_CHECK_INTERVAL_MS = 1000L

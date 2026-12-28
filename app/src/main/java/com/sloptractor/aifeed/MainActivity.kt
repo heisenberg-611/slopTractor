@@ -10,7 +10,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
+import com.sloptractor.aifeed.logic.PillVisibility
 
 class MainActivity : Activity() {
 
@@ -27,10 +27,6 @@ class MainActivity : Activity() {
             isChecked = keywordStore.isAutoSkipEnabled()
             setOnCheckedChangeListener { _, isChecked -> keywordStore.setAutoSkipEnabled(isChecked) }
         }
-        findViewById<View>(R.id.reset_position).setOnClickListener {
-            OverlayPositionStore(this).reset()
-            Toast.makeText(this, R.string.position_reset, Toast.LENGTH_SHORT).show()
-        }
     }
 
     override fun onResume() {
@@ -45,6 +41,14 @@ class MainActivity : Activity() {
         val rules = RuleStatsStore(this).getAllStats().size
         val logging = DiagnosticLogStore(this).isEnabled()
 
+        val pillSettings = PillSettingsStore(this)
+        val pillState = when {
+            pillSettings.visibility == PillVisibility.HIDDEN || pillSettings.isPaused() -> R.string.pill_state_hidden
+            pillSettings.visibility == PillVisibility.MATCHES_ONLY -> R.string.pill_state_matches
+            else -> R.string.on
+        }
+
+        showMenuRow(R.id.menu_pill, R.string.pill_header, getString(pillState), PillActivity::class.java)
         showMenuRow(R.id.menu_creators, R.string.creators_header, "$creators", CreatorsActivity::class.java)
         showMenuRow(R.id.menu_keywords, R.string.keywords_header, "$keywords", KeywordsActivity::class.java)
         showMenuRow(R.id.menu_stats, R.string.stats_header, "$rules", StatsActivity::class.java)
