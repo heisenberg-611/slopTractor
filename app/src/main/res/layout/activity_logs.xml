@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <include layout="@layout/header" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="16dp">
+
+            <LinearLayout style="@style/Card">
+
+                <Switch
+                    android:id="@+id/log_enabled"
+                    style="@style/Text.Header"
+                    android:minHeight="48dp"
+                    android:text="@string/logs_record" />
+
+                <TextView
+                    style="@style/Text.Hint"
+                    android:text="@string/logs_record_hint" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/Text.Header"
+                    android:text="@string/logs_export_header" />
+
+                <RadioGroup
+                    android:id="@+id/range"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <RadioButton
+                        android:id="@+id/range_15_minutes"
+                        style="@style/Text"
+                        android:minHeight="48dp"
+                        android:text="@string/logs_15_minutes" />
+
+                    <RadioButton
+                        android:id="@+id/range_1_hour"
+                        style="@style/Text"
+                        android:minHeight="48dp"
+                        android:checked="true"
+                        android:text="@string/logs_1_hour" />
+
+                    <RadioButton
+                        android:id="@+id/range_24_hours"
+                        style="@style/Text"
+                        android:minHeight="48dp"
+                        android:text="@string/logs_24_hours" />
+
+                    <RadioButton
+                        android:id="@+id/range_everything"
+                        style="@style/Text"
+                        android:minHeight="48dp"
+                        android:text="@string/logs_everything" />
+
+                    <RadioButton
+                        android:id="@+id/range_custom"
+                        style="@style/Text"
+                        android:minHeight="48dp"
+                        android:text="@string/logs_custom" />
+                </RadioGroup>
+
+                <LinearLayout
+                    android:id="@+id/custom_range"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <Button
+                        android:id="@+id/custom_from"
+                        style="@style/TextButton" />
+
+                    <Button
+                        android:id="@+id/custom_to"
+                        style="@style/TextButton" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/export_log"
+                    style="@style/PrimaryButton"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/logs_export" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/delete_log"
+                style="@style/TextButton"
+                android:layout_marginTop="8dp"
+                android:text="@string/logs_delete" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

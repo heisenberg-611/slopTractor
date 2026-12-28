@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <include layout="@layout/header" />
+
+    <EditText
+        android:id="@+id/search"
+        style="@style/Text"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_field"
+        android:hint="@string/creators_search"
+        android:importantForAutofill="no"
+        android:inputType="textNoSuggestions"
+        android:minHeight="48dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:textColorHint="@color/text_secondary" />
+
+    <TextView
+        android:id="@+id/empty"
+        style="@style/Text.Hint"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:text="@string/creators_empty" />
+
+    <ListView
+        android:id="@+id/list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:divider="@null"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="4dp" />
+
+    <Button
+        android:id="@+id/clear_creators"
+        style="@style/TextButton"
+        android:layout_marginStart="4dp"
+        android:text="@string/clear_creators" />
+</LinearLayout>

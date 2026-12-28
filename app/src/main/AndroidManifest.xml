@@ -3,6 +3,12 @@
 
     <!-- Intentionally no INTERNET permission: all inspection and matching is local-only. -->
 
+    <!-- Lets an exported log state which Instagram and YouTube versions are installed. -->
+    <queries>
+        <package android:name="com.instagram.android" />
+        <package android:name="com.google.android.youtube" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -19,6 +25,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity android:name=".CreatorsActivity" />
+        <activity android:name=".KeywordsActivity" />
+        <activity android:name=".StatsActivity" />
+        <activity android:name=".LogsActivity" />
 
         <service
             android:name=".AiFeedAccessibilityService"

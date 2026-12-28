@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            style="@style/Text"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            android:text="@string/app_name" />
+
+        <TextView
+            style="@style/Text.Hint"
+            android:text="@string/subtitle" />
+
+        <LinearLayout
+            style="@style/Card">
+
+            <TextView
+                android:id="@+id/status"
+                style="@style/Text.Header" />
+
+            <TextView
+                android:id="@+id/status_hint"
+                style="@style/Text.Hint" />
+
+            <Button
+                android:id="@+id/enable_service"
+                style="@style/PrimaryButton"
+                android:layout_marginTop="8dp"
+                android:text="@string/enable_service" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/Card">
+
+            <TextView
+                style="@style/Text.Header"
+                android:text="@string/skipping_header" />
+
+            <Switch
+                android:id="@+id/auto_skip"
+                style="@style/Text"
+                android:minHeight="48dp"
+                android:text="@string/auto_skip" />
+
+            <TextView
+                style="@style/Text.Hint"
+                android:text="@string/auto_skip_hint" />
+
+            <Button
+                android:id="@+id/reset_position"
+                style="@style/TextButton"
+                android:layout_marginTop="8dp"
+                android:text="@string/reset_position" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/Card"
+            android:paddingStart="0dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="0dp"
+            android:paddingBottom="8dp">
+
+            <include
+                android:id="@+id/menu_creators"
+                layout="@layout/row_menu" />
+
+            <include
+                android:id="@+id/menu_keywords"
+                layout="@layout/row_menu" />
+
+            <include
+                android:id="@+id/menu_stats"
+                layout="@layout/row_menu" />
+
+            <include
+                android:id="@+id/menu_logs"
+                layout="@layout/row_menu" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

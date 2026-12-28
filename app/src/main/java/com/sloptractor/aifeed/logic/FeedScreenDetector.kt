@@ -72,6 +72,11 @@ object FeedScreenDetector {
         "shorts_pivot",
     )
 
+    private val FEED_ID_HINTS = listOf("clips", "reel", "shorts")
+
+    private val FLOATING_COMMENT_REGEX =
+        Regex("""^\S+ commented: (.*)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
     fun isReelsOrShortsScreen(app: TargetApp, nodes: List<NodeSnapshot>): Boolean {
         if (nodes.isEmpty()) return false
         val markers = when (app) {
@@ -83,6 +88,32 @@ object FeedScreenDetector {
             // Extract the local resource name after `:id/` if present.
             val localId = id.substringAfter(":id/", id)
             markers.any { marker -> localId.contains(marker) }
+        }
+    }
+
+    /**
+     * View IDs that look related to Reels or Shorts. Logged when a screen is not recognised, to
+     * show which IDs an app update renamed. Contains no on-screen text.
+     */
+    fun feedRelatedIds(nodes: List<NodeSnapshot>): List<String> =
+        nodes.mapNotNull { it.viewIdResourceName?.substringAfter(":id/") }
+            .filter { id -> FEED_ID_HINTS.any { id.contains(it, ignoreCase = true) } }
+            .distinct()
+
+    /**
+     * Drops the comments Instagram floats over a Reel. Each is a node described as
+     * "<user> commented: <comment>" plus a node with just the comment text. They are written by
+     * viewers, so they say nothing reliable about the video.
+     */
+    fun withoutFloatingComments(nodes: List<NodeSnapshot>): List<NodeSnapshot> {
+        val comments = nodes.mapNotNullTo(HashSet()) { node ->
+            node.contentDescription?.let { FLOATING_COMMENT_REGEX.find(it.trim()) }?.groupValues?.get(1)?.trim()
+        }
+        if (comments.isEmpty()) return nodes
+        return nodes.filterNot { node ->
+            val description = node.contentDescription?.trim().orEmpty()
+            FLOATING_COMMENT_REGEX.containsMatchIn(description) ||
+                (description.isEmpty() && node.text?.trim() in comments)
         }
     }
 

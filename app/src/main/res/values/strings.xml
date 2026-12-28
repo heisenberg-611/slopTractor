@@ -2,5 +2,77 @@
 <resources>
     <string name="app_name">SlopTractor</string>
     <string name="accessibility_service_label">SlopTractor AI Label Test</string>
-    <string name="accessibility_service_description">Feasibility test: inspects visible text and content descriptions only on Instagram Reels and YouTube Shorts to detect AI labels locally. No internet access. Swipe-up only runs when you tap Skip.</string>
+    <string name="accessibility_service_description">Reads visible text and content descriptions only on Instagram Reels and YouTube Shorts to detect AI labels locally. No internet access. Swipes up only when you tap Skip or Report, or automatically if you turn on Auto-skip.</string>
+
+    <!-- Overlay pill -->
+    <string name="pill_skip">Skip</string>
+    <string name="pill_keep">Keep</string>
+    <string name="pill_report">Report &amp; skip</string>
+    <string name="pill_rule">\u0020· %1$s</string>
+    <string name="report_saved">Reported @%1$s as AI</string>
+    <string name="report_creator_unclear">Could not tell who made this video, so nobody was reported. Try again.</string>
+
+    <!-- Settings screen -->
+    <string name="subtitle">Finds AI-labelled Reels and Shorts. Everything stays on this phone.</string>
+    <string name="status_on">Detection is on</string>
+    <string name="status_off">Detection is off</string>
+    <string name="status_on_hint">Open Instagram Reels or YouTube Shorts to use it.</string>
+    <string name="status_off_hint">Turn on the accessibility service to start.</string>
+    <string name="enable_service">Turn on</string>
+    <string name="manage_service">Accessibility settings</string>
+    <string name="skipping_header">Skipping</string>
+    <string name="auto_skip">Auto-skip AI videos</string>
+    <string name="auto_skip_hint">Swipes past matched videos without asking. Off by default.</string>
+    <string name="reset_position">Reset pill position</string>
+    <string name="position_reset">Pill position reset</string>
+    <string name="creators_header">Reported creators</string>
+    <string name="creators_empty">Nobody yet. Tap Report &amp; skip on a Reel or Short to add its creator.</string>
+    <string name="creator_handle">\u0040%1$s</string>
+    <string name="remove">Remove</string>
+    <string name="remove_creator_description">Remove %1$s from reported creators</string>
+    <string name="creator_removed">Removed @%1$s</string>
+    <string name="clear_creators">Remove all</string>
+    <string name="clear_creators_question">Remove all reported creators?</string>
+    <string name="keywords_header">Keywords and hashtags</string>
+    <string name="keywords_hint">One per line. Matches are shown as “Possibly AI”.</string>
+    <string name="save">Save</string>
+    <string name="reset_defaults">Use defaults</string>
+    <string name="keywords_saved">Keywords saved</string>
+    <string name="stats_header">Results by rule</string>
+    <string name="stats_empty">Nothing yet. Skip and Keep choices are counted here.</string>
+    <string name="stats_counts">Skipped %1$d · Kept %2$d · Auto-skipped %3$d</string>
+    <string name="reset_counters">Reset counts</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="back">Back</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="creators_search">Search creators</string>
+    <string name="creators_no_result">No reported creator matches.</string>
+
+    <!-- Diagnostic log -->
+    <string name="logs_header">Diagnostic log</string>
+    <string name="logs_record">Record log</string>
+    <string name="logs_record_hint">Turn this on, repeat the problem, then export. The log contains text from the Reels and Shorts you watch, including usernames and captions. It stays on this phone unless you export and share it. The oldest entries are removed when it is full.</string>
+    <string name="logs_export_header">Export</string>
+    <string name="logs_15_minutes">Last 15 minutes</string>
+    <string name="logs_1_hour">Last hour</string>
+    <string name="logs_24_hours">Last 24 hours</string>
+    <string name="logs_everything">Everything</string>
+    <string name="logs_custom">Choose times</string>
+    <string name="logs_from">From: %1$s</string>
+    <string name="logs_to">To: %1$s</string>
+    <string name="logs_export">Export to file</string>
+    <string name="logs_delete">Delete log</string>
+    <string name="logs_delete_question">Delete the whole diagnostic log?</string>
+    <string name="logs_deleted">Log deleted</string>
+    <string name="logs_none_in_range">Nothing was recorded in that time</string>
+    <string name="logs_range_reversed">The start time is after the end time</string>
+    <string name="logs_exported">Log exported. Check it before you share it.</string>
+    <string name="logs_export_failed">Could not save the log</string>
+
+    <!-- Accessibility disclosure -->
+    <string name="disclosure_title">Before you turn this on</string>
+    <string name="disclosure_continue">Continue to settings</string>
+    <string name="disclosure_message">SlopTractor uses Android\'s accessibility service.\n\n• Where: only Instagram and YouTube, and only on Reels and Shorts.\n\n• What it reads: visible text and descriptions, to find AI labels, reported creators and your keywords. If you record a diagnostic log, this text is also saved on your phone until you delete it. Test (debug) builds record by default and also write to the system log.\n\n• Privacy: the app has no internet permission. Nothing leaves your phone.\n\n• Swiping: it swipes up only when you tap Skip or Report. If you turn on Auto-skip, matched videos are swiped automatically.\n\nAndroid 13 or newer: if the switch is greyed out, open App info for SlopTractor, tap ⋮, then Allow restricted settings.</string>
 </resources>

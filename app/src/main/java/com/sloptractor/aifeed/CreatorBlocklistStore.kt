@@ -4,6 +4,8 @@ import android.content.Context
 import com.sloptractor.aifeed.logic.CreatorHandleExtractor
 import com.sloptractor.aifeed.logic.TargetApp
 
+data class BlockedCreator(val app: TargetApp, val handle: String)
+
 /**
  * Local-only SharedPreferences store for reported creator handles, scoped per app.
  */
@@ -23,15 +25,12 @@ class CreatorBlocklistStore(context: Context) {
     fun getBlockedHandles(app: TargetApp): Set<String> =
         prefs.getStringSet(prefKeyFor(app), emptySet()).orEmpty().toSet()
 
-    fun getAllEntriesFormatted(): List<String> {
-        val entries = ArrayList<String>()
-        for (app in TargetApp.entries) {
-            val handles = getBlockedHandles(app).sorted()
-            for (handle in handles) {
-                entries.add("@$handle (${app.displayName})")
-            }
-        }
-        return entries
+    fun getAll(): List<BlockedCreator> =
+        TargetApp.entries.flatMap { app -> getBlockedHandles(app).sorted().map { BlockedCreator(app, it) } }
+
+    fun remove(creator: BlockedCreator) {
+        val remaining = getBlockedHandles(creator.app) - creator.handle
+        prefs.edit().putStringSet(prefKeyFor(creator.app), remaining).apply()
     }
 
     fun clear() {

@@ -9,6 +9,8 @@ Thanks for helping improve SlopTractor! Because this project uses Android's `Acc
 3. **Pure Kotlin logic with unit tests** — Put matching rules, screen classification, handle extraction, and session deduplication in `app/src/main/java/com/sloptractor/aifeed/logic/` with JUnit 4 tests in `app/src/test/`.
 4. **Never swipe unexpectedly** — Auto-skip must remain opt-in and off by default.
 
+Coding rules are in [CLAUDE.md](CLAUDE.md); they apply to people and AI assistants alike. Record notable changes in [DEVLOG.md](DEVLOG.md).
+
 ## Useful Ways to Contribute
 
 - **Localized AI disclosure strings**: Instagram and YouTube localize `"AI content"`, `"AI-generated profile"`, and `"AI: Content was made with AI"` per device language. Share `AIFEED` debug Logcat snippets from non-English devices in an issue or PR.
@@ -24,6 +26,6 @@ Thanks for helping improve SlopTractor! Because this project uses Android's `Acc
 2. Make focused changes and add unit tests for any logic change.
 3. Verify tests pass and no permissions were added:
    ```bash
-   ./gradlew testDebugUnitTest assembleDebug
+   ./gradlew testDebugUnitTest lintDebug assembleDebug
    ```
 4. Open a pull request describing what you changed and how you tested it on a real device (including Android version and Instagram/YouTube app behavior if relevant).
