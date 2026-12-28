@@ -42,5 +42,6 @@ keystore.properties
 # macOS
 .DS_Store
 
-# Editor swap files
+# Editor swap & config files
 *.swp
+.vscode/

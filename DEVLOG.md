@@ -2,6 +2,17 @@
 
 Newest first. The format is described in [CLAUDE.md](CLAUDE.md).
 
+## 2026-12-28 22:22 +0600: Declutter repository
+
+Unreleased.
+
+**Changed**
+- Removed unused raw icon sheet `Four Green Tractor Cleaning App Icons.png` (1.1 MB; logo 2 is already extracted to `assets/logo.png` and launcher resources).
+- Removed unused `gradle/libs.versions.toml` left over from project template scaffolding (the app has zero runtime dependencies and does not reference `libs.*`).
+- Deleted stale editor swap file `.CONTRIBUTING.md.swp` and added `.vscode/` to `.gitignore`.
+
+**Verified:** unit tests, lint without errors, debug build.
+
 ## 2026-12-28 22:16 +0600: 0.2 prepared for release
 
 `versionName` 0.2, `versionCode` 2. Contains every "Unreleased" entry since 0.1.
