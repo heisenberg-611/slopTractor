@@ -66,8 +66,9 @@ object AiLabelMatcher {
     }
 
     /**
-     * Legacy helper: returns the first configured keyword found (case-insensitive substring match)
-     * in any of [texts], or null if none match.
+     * Returns the first configured keyword found in any of [texts], or null if none match.
+     * Case-insensitive; a keyword must start at a word boundary ("AI content" does not match
+     * "Thai content") but may continue into a longer word ("#aiart" matches "#aiartist").
      */
     fun findMatch(texts: Iterable<String>, keywords: List<String>): String? {
         val cleanKeywords = keywords.mapNotNull { keyword ->
@@ -79,7 +80,7 @@ object AiLabelMatcher {
         for (text in texts) {
             if (text.isBlank()) continue
             for (keyword in cleanKeywords) {
-                if (text.contains(keyword, ignoreCase = true)) {
+                if (containsAtWordStart(text, keyword)) {
                     return keyword
                 }
             }
@@ -87,13 +88,28 @@ object AiLabelMatcher {
         return null
     }
 
+    private fun containsAtWordStart(text: String, keyword: String): Boolean {
+        var index = text.indexOf(keyword, ignoreCase = true)
+        while (index >= 0) {
+            val startsMidWord = index > 0 && isLatinWordChar(keyword[0]) && isLatinWordChar(text[index - 1])
+            if (!startsMidWord) return true
+            index = text.indexOf(keyword, startIndex = index + 1, ignoreCase = true)
+        }
+        return false
+    }
+
+    /** Latin only: scripts such as Japanese do not put spaces between words. */
+    private fun isLatinWordChar(char: Char): Boolean =
+        char.isDigit() ||
+            (char.isLetter() && Character.UnicodeScript.of(char.code) == Character.UnicodeScript.LATIN)
+
     /**
      * Structured matching with two distinct rule types (plus optional local creator blocklist):
      * 1. Official labels: exact match (case-insensitive) on contentDescription only,
      *    requiring node.text to be blank so captions duplicating text into contentDescription
      *    cannot count as official platform badges.
      * 2. Local reported creator blocklist (matched against extracted creator handle).
-     * 3. User keywords/hashtags: case-insensitive substring match in visible captions/titles.
+     * 3. User keywords/hashtags: case-insensitive match in visible captions/titles (see [findMatch]).
      */
     fun matchNodes(
         nodes: List<NodeSnapshot>,
@@ -101,35 +117,22 @@ object AiLabelMatcher {
         creatorHandle: String? = null,
         blockedCreators: Set<String> = emptySet(),
     ): MatchResult? {
-        // 1a. Official content labels (exact match on contentDescription, blank text).
-        for (node in nodes) {
-            if (!node.text.isNullOrBlank()) continue
-            val desc = node.contentDescription?.trim() ?: continue
-            if (desc.isEmpty()) continue
-
-            val officialContent = OFFICIAL_CONTENT_LABELS.firstOrNull {
-                desc.equals(it, ignoreCase = true)
-            }
-            if (officialContent != null) {
-                return MatchResult(
-                    ruleType = RuleType.OFFICIAL_LABEL,
-                    matchedRule = officialContent,
-                    overlayTitle = OVERLAY_LABELLED_AI,
-                    ruleKey = "Official: $officialContent",
-                )
-            }
-
-            val officialProfile = OFFICIAL_PROFILE_LABELS.firstOrNull {
-                desc.equals(it, ignoreCase = true)
-            }
-            if (officialProfile != null) {
-                return MatchResult(
-                    ruleType = RuleType.AI_PROFILE,
-                    matchedRule = officialProfile,
-                    overlayTitle = OVERLAY_AI_PROFILE,
-                    ruleKey = "Profile: $officialProfile",
-                )
-            }
+        // 1. Official labels. A labelled video outranks a labelled profile wherever each appears.
+        findOfficialLabel(nodes, OFFICIAL_CONTENT_LABELS)?.let { label ->
+            return MatchResult(
+                ruleType = RuleType.OFFICIAL_LABEL,
+                matchedRule = label,
+                overlayTitle = OVERLAY_LABELLED_AI,
+                ruleKey = "Official: $label",
+            )
+        }
+        findOfficialLabel(nodes, OFFICIAL_PROFILE_LABELS)?.let { label ->
+            return MatchResult(
+                ruleType = RuleType.AI_PROFILE,
+                matchedRule = label,
+                overlayTitle = OVERLAY_AI_PROFILE,
+                ruleKey = "Profile: $label",
+            )
         }
 
         // 2. Local creator blocklist.
@@ -157,6 +160,13 @@ object AiLabelMatcher {
 
         return null
     }
+
+    /** Exact match on contentDescription of nodes with blank text; see [matchNodes]. */
+    private fun findOfficialLabel(nodes: List<NodeSnapshot>, labels: List<String>): String? =
+        nodes.asSequence()
+            .filter { it.text.isNullOrBlank() }
+            .mapNotNull { it.contentDescription?.trim() }
+            .firstNotNullOfOrNull { desc -> labels.firstOrNull { desc.equals(it, ignoreCase = true) } }
 
     /**
      * Extracts text candidates for keyword/hashtag matching, skipping known non-caption

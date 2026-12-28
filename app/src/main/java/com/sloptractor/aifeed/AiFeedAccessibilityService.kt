@@ -9,13 +9,15 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import com.sloptractor.aifeed.logic.AiLabelMatcher
 import com.sloptractor.aifeed.logic.CreatorHandleExtractor
+import com.sloptractor.aifeed.logic.CreatorLookup
 import com.sloptractor.aifeed.logic.FeedScreenDetector
 import com.sloptractor.aifeed.logic.MatchResult
 import com.sloptractor.aifeed.logic.NodeSnapshot
-import com.sloptractor.aifeed.logic.RuleType
+import com.sloptractor.aifeed.logic.ScanThrottle
 import com.sloptractor.aifeed.logic.TargetApp
 import com.sloptractor.aifeed.logic.VideoSessionTracker
 
@@ -25,15 +27,21 @@ class AiFeedAccessibilityService : AccessibilityService() {
     private lateinit var creatorBlocklistStore: CreatorBlocklistStore
     private lateinit var ruleStatsStore: RuleStatsStore
     private lateinit var overlayController: OverlayController
+    private lateinit var diagnosticLog: DiagnosticLogStore
     private val sessionTracker = VideoSessionTracker()
+    private val scanThrottle = ScanThrottle(SCAN_DEBOUNCE_MS, SCAN_MAX_WAIT_MS, SCAN_HARD_LIMIT_MS)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var pendingPackageName: String? = null
-    private var activeApp: TargetApp? = null
-    private var activeVideoId: String? = null
-    private var activeCreatorHandle: String? = null
+    private var isSessionActive = false
+    private var creatorRetries = 0
+    private var lastUnrecognisedIds: List<String>? = null
     private var lastAutoSkipTimeMs: Long = 0L
+    private var swipeBusyUntilMs: Long = 0L
+    private var pendingSwipe: Runnable? = null
+    private var missingRootChecks = 0
     private val scanRunnable = Runnable { inspectActiveWindow() }
+    private val foregroundCheckRunnable = Runnable { checkStillInTargetApp() }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -41,20 +49,28 @@ class AiFeedAccessibilityService : AccessibilityService() {
         creatorBlocklistStore = CreatorBlocklistStore(this)
         ruleStatsStore = RuleStatsStore(this)
         overlayController = OverlayController(this)
+        diagnosticLog = DiagnosticLogStore(this)
+        log { listOf("Service connected") }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString()
         val app = TargetApp.fromPackageName(pkg)
         if (app == null) {
-            // Left Instagram/YouTube (e.g. switched to launcher or another app).
+            // Not expected: the service config only subscribes to Instagram and YouTube events.
+            // Leaving those apps is detected by checkStillInTargetApp().
             clearActiveSession()
             return
         }
 
         pendingPackageName = app.packageName
+        val isScroll = event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
+        scheduleScan(scanThrottle.onEvent(SystemClock.elapsedRealtime(), isScroll))
+    }
+
+    private fun scheduleScan(delayMs: Long) {
         mainHandler.removeCallbacks(scanRunnable)
-        mainHandler.postDelayed(scanRunnable, SCAN_DEBOUNCE_MS)
+        mainHandler.postDelayed(scanRunnable, delayMs)
     }
 
     override fun onInterrupt() {
@@ -66,81 +82,177 @@ class AiFeedAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
+    /**
+     * Removes the overlay once Instagram/YouTube is no longer in front. No accessibility event
+     * announces this, because events from every other app are filtered out by the service config.
+     */
+    private fun checkStillInTargetApp() {
+        val root = activeRoot()
+        val activePkg = root?.packageName?.toString()
+        @Suppress("DEPRECATION")
+        root?.recycle()
+
+        missingRootChecks = if (activePkg == null) missingRootChecks + 1 else 0
+        val hasLeft = if (activePkg == null) {
+            missingRootChecks >= MAX_MISSING_ROOT_CHECKS
+        } else {
+            TargetApp.fromPackageName(activePkg) == null
+        }
+        if (hasLeft) clearActiveSession() else scheduleForegroundCheck()
+    }
+
+    /**
+     * The window the user is looking at. Under TalkBack the pill itself can be the active window;
+     * the feed is then the app window behind it.
+     */
+    private fun activeRoot(): AccessibilityNodeInfo? {
+        val root = rootInActiveWindow ?: return null
+        val isOwnOverlay = root.packageName?.toString() == packageName &&
+            root.window?.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
+        if (!isOwnOverlay) return root
+        return windows
+            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .firstNotNullOfOrNull { window ->
+                window.root?.takeIf { TargetApp.fromPackageName(it.packageName?.toString()) != null }
+            }
+    }
+
+    private fun scheduleForegroundCheck() {
+        mainHandler.removeCallbacks(foregroundCheckRunnable)
+        mainHandler.postDelayed(foregroundCheckRunnable, FOREGROUND_CHECK_INTERVAL_MS)
+    }
+
     private fun inspectActiveWindow() {
-        val root = rootInActiveWindow ?: return
-        try {
-            val activePkg = root.packageName?.toString() ?: pendingPackageName
-            val app = TargetApp.fromPackageName(activePkg)
-            if (app == null) {
+        scanThrottle.reset()
+        val swipeRemainingMs = swipeBusyUntilMs - SystemClock.elapsedRealtime()
+        if (swipeRemainingMs > 0) {
+            scheduleScan(swipeRemainingMs)
+            return
+        }
+
+        val feed = when (val screen = readScreen()) {
+            ScreenRead.Unavailable -> return
+            ScreenRead.OtherScreen -> {
                 clearActiveSession()
                 return
             }
+            is ScreenRead.Feed -> screen
+        }
 
-            val nodes = ArrayList<NodeSnapshot>(128)
-            collectVisibleNodes(root, nodes, depth = 0)
+        // The creator can load late, and two are visible mid-swipe. Look again soon rather than
+        // waiting for an event that may not come.
+        if (feed.creator is CreatorLookup.Found) {
+            creatorRetries = 0
+        } else if (creatorRetries < MAX_CREATOR_RETRIES) {
+            creatorRetries++
+            scheduleScan(CREATOR_RETRY_MS)
+            // Mid-swipe, a label could belong to either video.
+            if (feed.creator == CreatorLookup.Ambiguous) return
+        }
 
-            if (!FeedScreenDetector.isReelsOrShortsScreen(app, nodes)) {
-                clearActiveSession()
-                return
-            }
+        val app = feed.app
+        val nodes = feed.nodes
+        val creatorHandle = (feed.creator as? CreatorLookup.Found)?.handle
+        val update = observeVideo(feed) ?: return
 
-            val visibleLabels = FeedScreenDetector.extractVisibleLabels(nodes)
-            val update = sessionTracker.onVideoObserved(app, visibleLabels) ?: return
-            val creatorHandle = CreatorHandleExtractor.extractHandle(app, nodes)
-
-            activeApp = app
-            activeVideoId = update.videoId
-            activeCreatorHandle = creatorHandle
-
-            if (update.isNewVideo && BuildConfig.DEBUG) {
-                logVisibleNodes(app, nodes)
-            }
-
-            var shownMatchOnThisScan = false
-            if (!update.overlayAlreadyHandled) {
-                val keywords = keywordStore.getKeywords()
-                val blockedCreators = creatorBlocklistStore.getBlockedHandles(app)
-                val match = AiLabelMatcher.matchNodes(
-                    nodes = nodes,
-                    keywords = keywords,
-                    creatorHandle = creatorHandle,
-                    blockedCreators = blockedCreators,
-                )
-                if (match != null) {
-                    if (keywordStore.isAutoSkipEnabled()) {
-                        val now = SystemClock.elapsedRealtime()
-                        if (now - lastAutoSkipTimeMs >= AUTO_SKIP_COOLDOWN_MS) {
-                            lastAutoSkipTimeMs = now
-                            sessionTracker.markOverlayShownOrDismissed(update.videoId)
-                            overlayController.dismissMatch()
-                            ruleStatsStore.recordSkip(match.ruleKey)
-                            if (BuildConfig.DEBUG) {
-                                Log.d(LOG_TAG, "[${app.displayName}] Auto-skipped (${match.ruleKey})")
-                            }
-                            performSingleSwipeUp()
-                            shownMatchOnThisScan = true
-                        }
+        var shownMatchOnThisScan = false
+        if (!update.overlayAlreadyHandled) {
+            val keywords = keywordStore.getKeywords()
+            val blockedCreators = creatorBlocklistStore.getBlockedHandles(app)
+            val match = AiLabelMatcher.matchNodes(
+                nodes = nodes,
+                keywords = keywords,
+                creatorHandle = creatorHandle,
+                blockedCreators = blockedCreators,
+            )
+            if (match != null) {
+                if (keywordStore.isAutoSkipEnabled()) {
+                    val now = SystemClock.elapsedRealtime()
+                    val cooldownRemainingMs = lastAutoSkipTimeMs + AUTO_SKIP_COOLDOWN_MS - now
+                    if (cooldownRemainingMs > 0) {
+                        // Look again after the cooldown; the screen may not send another event.
+                        scheduleScan(cooldownRemainingMs)
                     } else {
-                        showBannerForMatch(update.videoId, match)
+                        lastAutoSkipTimeMs = now
+                        sessionTracker.markOverlayShownOrDismissed(update.videoId)
+                        log { listOf("[${app.displayName}] Auto-skipped (${match.ruleKey})") }
+                        swipeToNextVideo(onCompleted = { ruleStatsStore.recordAutoSkip(match.ruleKey) })
                         shownMatchOnThisScan = true
                     }
+                } else {
+                    log { listOf("[${app.displayName}] Flagged (${match.ruleKey})") }
+                    showBannerForMatch(update.videoId, match)
+                    shownMatchOnThisScan = true
                 }
             }
+        }
 
-            if (!shownMatchOnThisScan) {
-                if (update.isNewVideo) {
-                    overlayController.dismissMatch()
-                }
-                if (creatorHandle != null) {
-                    overlayController.showReportOnly { onReportCurrentCreator() }
-                } else if (update.isNewVideo) {
-                    overlayController.dismissAll()
-                }
+        if (!shownMatchOnThisScan) {
+            if (update.isNewVideo) {
+                overlayController.dismissMatch()
             }
+            if (creatorHandle != null) {
+                overlayController.showReportOnly { onReportCurrentCreator() }
+            } else if (update.isNewVideo) {
+                overlayController.dismissAll()
+            }
+        }
+    }
+
+    private sealed interface ScreenRead {
+        /** Nothing could be read, for example during a window transition. */
+        data object Unavailable : ScreenRead
+
+        data object OtherScreen : ScreenRead
+
+        class Feed(
+            val app: TargetApp,
+            val nodes: List<NodeSnapshot>,
+            val creator: CreatorLookup,
+            val readMs: Long,
+        ) : ScreenRead
+    }
+
+    private fun readScreen(): ScreenRead {
+        val startMs = SystemClock.elapsedRealtime()
+        val root = activeRoot() ?: return ScreenRead.Unavailable
+        try {
+            val app = TargetApp.fromPackageName(root.packageName?.toString() ?: pendingPackageName)
+                ?: return ScreenRead.OtherScreen
+            val allNodes = ArrayList<NodeSnapshot>(128)
+            collectVisibleNodes(root, allNodes, depth = 0)
+            if (!FeedScreenDetector.isReelsOrShortsScreen(app, allNodes)) {
+                logUnrecognisedScreen(app, allNodes)
+                return ScreenRead.OtherScreen
+            }
+            lastUnrecognisedIds = null
+
+            val nodes = FeedScreenDetector.withoutFloatingComments(allNodes)
+            return ScreenRead.Feed(
+                app = app,
+                nodes = nodes,
+                creator = CreatorHandleExtractor.findCreator(app, nodes),
+                readMs = SystemClock.elapsedRealtime() - startMs,
+            )
         } finally {
             @Suppress("DEPRECATION")
             root.recycle()
         }
+    }
+
+    private fun observeVideo(feed: ScreenRead.Feed): VideoSessionTracker.UpdateResult? {
+        val update = sessionTracker.onVideoObserved(
+            app = feed.app,
+            labels = FeedScreenDetector.extractVisibleLabels(feed.nodes),
+            creatorHandle = (feed.creator as? CreatorLookup.Found)?.handle,
+        ) ?: return null
+
+        if (!isSessionActive) {
+            isSessionActive = true
+            scheduleForegroundCheck()
+        }
+        if (update.isNewVideo) log { describeVideo(feed) }
+        return update
     }
 
     private fun showBannerForMatch(videoId: String, match: MatchResult) {
@@ -149,35 +261,37 @@ class AiFeedAccessibilityService : AccessibilityService() {
             title = match.overlayTitle,
             matchedRule = match.ruleKey,
             onSkip = {
+                log { listOf("Skip tapped (${match.ruleKey})") }
                 ruleStatsStore.recordSkip(match.ruleKey)
-                performSingleSwipeUp()
+                swipeToNextVideo()
             },
             onKeep = {
+                log { listOf("Keep tapped (${match.ruleKey})") }
                 ruleStatsStore.recordKeep(match.ruleKey)
             },
             onReportClick = { onReportCurrentCreator() },
         )
     }
 
+    /**
+     * Blocklists the creator of the video on screen, then moves on to the next video.
+     * Reads the screen again: the last scan may still describe the previous video.
+     */
     private fun onReportCurrentCreator() {
-        val app = activeApp ?: return
-        val handle = activeCreatorHandle
-        if (handle.isNullOrBlank()) {
-            Toast.makeText(this, "Creator handle not readable on this video", Toast.LENGTH_SHORT).show()
+        val feed = readScreen() as? ScreenRead.Feed
+        val creator = feed?.creator as? CreatorLookup.Found
+        val saved = creator?.let { creatorBlocklistStore.addCreator(feed.app, it.handle) }
+        if (saved == null) {
+            log { listOf("Report refused: ${feed?.creator ?: "screen not readable"}") }
+            Toast.makeText(this, R.string.report_creator_unclear, Toast.LENGTH_SHORT).show()
             return
         }
 
-        val saved = creatorBlocklistStore.addCreator(app, handle) ?: return
-        Toast.makeText(this, "Reported @$saved as AI", Toast.LENGTH_SHORT).show()
-
-        val videoId = activeVideoId ?: return
-        val reportMatch = MatchResult(
-            ruleType = RuleType.BLOCKED_CREATOR,
-            matchedRule = "@$saved",
-            overlayTitle = AiLabelMatcher.OVERLAY_POSSIBLY_AI,
-            ruleKey = "Reported: @$saved",
-        )
-        showBannerForMatch(videoId, reportMatch)
+        // Handled, so that this video is not flagged again if the swipe does not leave it.
+        observeVideo(feed)?.let { sessionTracker.markOverlayShownOrDismissed(it.videoId) }
+        log { listOf("[${feed.app.displayName}] Reported @$saved") }
+        Toast.makeText(this, getString(R.string.report_saved, saved), Toast.LENGTH_SHORT).show()
+        swipeToNextVideo()
     }
 
     private fun collectVisibleNodes(
@@ -217,28 +331,62 @@ class AiFeedAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun logVisibleNodes(app: TargetApp, nodes: List<NodeSnapshot>) {
-        Log.d(LOG_TAG, "=== New video [${app.displayName}] ===")
-        var logged = 0
-        for (node in nodes) {
+    /** [lines] is only evaluated when something will record it. */
+    private fun log(lines: () -> List<String>) {
+        val isRecording = diagnosticLog.isEnabled()
+        if (!isRecording && !BuildConfig.DEBUG) return
+        val messages = lines()
+        if (BuildConfig.DEBUG) messages.forEach { Log.d(LOG_TAG, it) }
+        if (isRecording) diagnosticLog.append(messages)
+    }
+
+    private fun describeVideo(feed: ScreenRead.Feed): List<String> {
+        val app = feed.app.displayName
+        val header = "=== New video [$app] ${feed.creator}, ${feed.nodes.size} nodes in ${feed.readMs} ms ==="
+        return listOf(header) + feed.nodes.mapNotNull { node ->
             val text = node.text?.trim().orEmpty()
             val desc = node.contentDescription?.trim().orEmpty()
-            if (text.isEmpty() && desc.isEmpty()) continue
-            Log.d(
-                LOG_TAG,
-                "[${app.displayName}] text=\"$text\" | desc=\"$desc\"",
-            )
-            logged++
-        }
-        if (logged == 0) {
-            Log.d(LOG_TAG, "[${app.displayName}] (no visible text or content descriptions)")
+            val id = node.viewIdResourceName?.substringAfter(":id/")
+            if (text.isEmpty() && desc.isEmpty()) null else "[$app] text=\"$text\" | desc=\"$desc\" | id=$id"
         }
     }
 
+    private fun logUnrecognisedScreen(app: TargetApp, nodes: List<NodeSnapshot>) {
+        val ids = FeedScreenDetector.feedRelatedIds(nodes)
+        if (ids == lastUnrecognisedIds) return
+        lastUnrecognisedIds = ids
+        log { listOf("[${app.displayName}] Not a Reels/Shorts screen. Related IDs: $ids") }
+    }
+
     /**
-     * Performs a single upward swipe gesture. Only called when the user explicitly taps Skip.
+     * Swipes up once, after the user taps Skip or Report, or when opt-in auto-skip matches.
+     *
+     * The overlay is removed first: the pill can sit where the swipe starts, and would then be
+     * dragged instead of the feed. The scan scheduled for after the swipe brings it back.
      */
-    private fun performSingleSwipeUp() {
+    private fun swipeToNextVideo(onCompleted: () -> Unit = {}) {
+        cancelPendingSwipe()
+        overlayController.dismissAll()
+
+        val swipe = Runnable {
+            pendingSwipe = null
+            dispatchSwipeUp(onCompleted)
+        }
+        pendingSwipe = swipe
+        mainHandler.postDelayed(swipe, OVERLAY_REMOVAL_DELAY_MS)
+
+        val busyMs = OVERLAY_REMOVAL_DELAY_MS + SWIPE_DURATION_MS + SCAN_DEBOUNCE_MS
+        swipeBusyUntilMs = SystemClock.elapsedRealtime() + busyMs
+        scheduleScan(busyMs)
+    }
+
+    private fun cancelPendingSwipe() {
+        pendingSwipe?.let { mainHandler.removeCallbacks(it) }
+        pendingSwipe = null
+        swipeBusyUntilMs = 0L
+    }
+
+    private fun dispatchSwipeUp(onCompleted: () -> Unit) {
         val metrics = resources.displayMetrics
         val x = metrics.widthPixels * 0.5f
         val startY = metrics.heightPixels * 0.78f
@@ -250,14 +398,23 @@ class AiFeedAccessibilityService : AccessibilityService() {
         }
         val stroke = GestureDescription.StrokeDescription(path, 0L, SWIPE_DURATION_MS)
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        dispatchGesture(gesture, null, null)
+        val callback = object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) = onCompleted()
+            override fun onCancelled(gestureDescription: GestureDescription?) =
+                log { listOf("Swipe cancelled") }
+        }
+        val dispatched = dispatchGesture(gesture, callback, null)
+        if (!dispatched) log { listOf("Swipe rejected by the system") }
     }
 
     private fun clearActiveSession() {
         mainHandler.removeCallbacks(scanRunnable)
-        activeApp = null
-        activeVideoId = null
-        activeCreatorHandle = null
+        mainHandler.removeCallbacks(foregroundCheckRunnable)
+        cancelPendingSwipe()
+        scanThrottle.reset()
+        missingRootChecks = 0
+        isSessionActive = false
+        creatorRetries = 0
         sessionTracker.resetActiveVideo()
         if (::overlayController.isInitialized) {
             overlayController.dismissAll()
@@ -266,7 +423,14 @@ class AiFeedAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val LOG_TAG = "AIFEED"
-        private const val SCAN_DEBOUNCE_MS = 350L
+        private const val SCAN_DEBOUNCE_MS = 200L
+        private const val SCAN_MAX_WAIT_MS = 500L
+        private const val SCAN_HARD_LIMIT_MS = 1500L
+        private const val CREATOR_RETRY_MS = 200L
+        private const val MAX_CREATOR_RETRIES = 10
+        private const val FOREGROUND_CHECK_INTERVAL_MS = 1000L
+        private const val MAX_MISSING_ROOT_CHECKS = 3
+        private const val OVERLAY_REMOVAL_DELAY_MS = 50L
         private const val AUTO_SKIP_COOLDOWN_MS = 1200L
         private const val SWIPE_DURATION_MS = 260L
         private const val MAX_TREE_DEPTH = 64

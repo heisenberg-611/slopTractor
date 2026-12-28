@@ -1,11 +1,13 @@
 package com.sloptractor.aifeed
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.text.TextUtils
 import android.util.TypedValue
@@ -113,7 +115,7 @@ class OverlayController(
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 setColor(Color.argb(232, 24, 24, 28))
-                cornerRadius = dp(16).toFloat()
+                cornerRadius = dp(28).toFloat()
                 setStroke(dp(1), Color.argb(115, 255, 255, 255))
             }
             elevation = dp(8).toFloat()
@@ -123,7 +125,7 @@ class OverlayController(
             // Compact single "Report AI" button (>= 48dp touch target).
             root.setPadding(dp(4), dp(4), dp(4), dp(4))
             val reportBtn = makeActionButton(
-                label = "Report AI",
+                label = context.getString(R.string.pill_report),
                 bgColor = Color.rgb(60, 64, 74),
                 onClick = { reportCallback?.invoke() },
             ).apply {
@@ -140,7 +142,7 @@ class OverlayController(
             val headerRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(2), 0, dp(2), dp(6))
+                setPadding(dp(8), dp(2), dp(8), dp(8))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -151,12 +153,12 @@ class OverlayController(
                 text = match.title
                 setTextColor(Color.WHITE)
                 setTypeface(typeface, Typeface.BOLD)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 maxLines = 1
             }
 
             val ruleView = TextView(context).apply {
-                text = " · ${match.matchedRule}"
+                text = context.getString(R.string.pill_rule, match.matchedRule)
                 setTextColor(Color.rgb(255, 209, 102))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 maxLines = 1
@@ -176,7 +178,7 @@ class OverlayController(
             }
 
             val skipButton = makeActionButton(
-                label = "Skip",
+                label = context.getString(R.string.pill_skip),
                 bgColor = Color.rgb(214, 54, 69),
                 onClick = {
                     val action = match.onSkip
@@ -186,7 +188,7 @@ class OverlayController(
             )
 
             val keepButton = makeActionButton(
-                label = "Keep",
+                label = context.getString(R.string.pill_keep),
                 bgColor = Color.rgb(72, 76, 86),
                 onClick = {
                     val action = match.onKeep
@@ -203,7 +205,7 @@ class OverlayController(
             }
 
             val reportButton = makeActionButton(
-                label = "Report AI",
+                label = context.getString(R.string.pill_report),
                 bgColor = Color.rgb(52, 56, 66),
                 onClick = { reportCallback?.invoke() },
             ).apply {
@@ -392,10 +394,12 @@ class OverlayController(
         minHeight = minTarget
         minimumHeight = minTarget
         setPadding(dp(12), dp(8), dp(12), dp(8))
-        background = GradientDrawable().apply {
+        val shape = GradientDrawable().apply {
             setColor(bgColor)
-            cornerRadius = dp(10).toFloat()
+            cornerRadius = dp(24).toFloat()
         }
+        background = RippleDrawable(ColorStateList.valueOf(Color.argb(80, 255, 255, 255)), shape, null)
+        stateListAnimator = null
         setOnClickListener { onClick() }
     }
 

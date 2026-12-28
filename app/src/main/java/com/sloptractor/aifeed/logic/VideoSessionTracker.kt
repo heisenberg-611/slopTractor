@@ -7,12 +7,17 @@ package com.sloptractor.aifeed.logic
  *    even if minor UI elements change.
  * 3. If the user leaves a video and the same content comes up again later, it is treated
  *    as a fresh appearance and can be flagged/skipped again.
+ *
+ * Two different creator handles always mean two different videos. Otherwise videos are told apart
+ * by how much their visible labels overlap.
  */
 class VideoSessionTracker {
 
     private var currentApp: TargetApp? = null
     private var currentVideoId: String? = null
-    private var currentVideoLabels: MutableSet<String> = LinkedHashSet()
+    private var currentCreatorHandle: String? = null
+    private var firstLabels: Set<String> = emptySet()
+    private var allLabels: MutableSet<String> = LinkedHashSet()
     private var currentVideoHandled: Boolean = false
 
     data class UpdateResult(
@@ -21,16 +26,21 @@ class VideoSessionTracker {
         val overlayAlreadyHandled: Boolean,
     )
 
-    fun onVideoObserved(app: TargetApp, labels: List<String>): UpdateResult? {
+    fun onVideoObserved(
+        app: TargetApp,
+        labels: List<String>,
+        creatorHandle: String? = null,
+    ): UpdateResult? {
         val distinctive = extractDistinctiveLabels(labels)
         if (distinctive.isEmpty()) return null
 
         val isSameVideo = currentApp == app &&
             currentVideoId != null &&
-            hasHighOverlap(currentVideoLabels, distinctive)
+            isSameVideoContent(distinctive, creatorHandle)
 
         if (isSameVideo) {
-            currentVideoLabels.addAll(distinctive)
+            allLabels.addAll(distinctive)
+            currentCreatorHandle = creatorHandle ?: currentCreatorHandle
             val id = currentVideoId!!
             return UpdateResult(
                 videoId = id,
@@ -42,7 +52,9 @@ class VideoSessionTracker {
         val newId = buildVideoId(app, distinctive)
         currentApp = app
         currentVideoId = newId
-        currentVideoLabels = LinkedHashSet(distinctive)
+        currentCreatorHandle = creatorHandle
+        firstLabels = distinctive
+        allLabels = LinkedHashSet(distinctive)
         currentVideoHandled = false
 
         return UpdateResult(
@@ -61,8 +73,20 @@ class VideoSessionTracker {
     fun resetActiveVideo() {
         currentApp = null
         currentVideoId = null
-        currentVideoLabels.clear()
+        currentCreatorHandle = null
+        firstLabels = emptySet()
+        allLabels = LinkedHashSet()
         currentVideoHandled = false
+    }
+
+    private fun isSameVideoContent(incoming: Set<String>, incomingHandle: String?): Boolean {
+        val knownHandle = currentCreatorHandle
+        if (knownHandle == null || incomingHandle == null) {
+            // Compare with the first scan only. A scan taken mid-swipe also contains the next
+            // video's labels, so comparing with everything seen would merge the two videos.
+            return hasHighOverlap(firstLabels, incoming)
+        }
+        return knownHandle == incomingHandle && hasHighOverlap(allLabels, incoming)
     }
 
     private fun extractDistinctiveLabels(labels: List<String>): Set<String> {
@@ -96,13 +120,19 @@ class VideoSessionTracker {
     private fun isVolatileLabel(label: String): Boolean {
         if (TIMECODE_REGEX.matches(label)) return true
         if (COMPACT_NUMBER_REGEX.matches(label)) return true
-        return false
+        return COUNTER_REGEX.matches(label)
     }
 
     companion object {
         private const val SAME_VIDEO_OVERLAP_THRESHOLD = 0.5
         private val TIMECODE_REGEX = Regex("""^\d{1,2}:\d{2}(:\d{2})?$""")
-        private val COMPACT_NUMBER_REGEX = Regex("""^\d+([.,]\d+)?[KkMmBb]?$""")
+        private val COMPACT_NUMBER_REGEX = Regex("""^\d+([.,]\d+)*[KkMmBb]?$""")
+
+        // "Like number is 179. View likes", "Reposted 4 times", "Message, 12 unread messages".
+        private val COUNTER_REGEX = Regex(
+            """^(\w+ number is \d.*|Reposted \d+ times?|Message, .*|Profile, .*)$""",
+            RegexOption.IGNORE_CASE,
+        )
 
         private val GENERIC_CHROME_LABELS = setOf(
             "like",
@@ -131,6 +161,18 @@ class VideoSessionTracker {
             "home",
             "back",
             "navigate up",
+            "likes",
+            "view likes",
+            "repost",
+            "save",
+            "seekbar",
+            "turn sound on",
+            "turn sound off",
+            "interested",
+            "not interested",
+            "message",
+            "profile",
+            "search and explore",
         )
     }
 }
