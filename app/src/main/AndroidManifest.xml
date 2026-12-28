@@ -28,6 +28,7 @@
 
         <activity android:name=".CreatorsActivity" />
         <activity android:name=".KeywordsActivity" />
+        <activity android:name=".PillActivity" />
         <activity android:name=".StatsActivity" />
         <activity android:name=".LogsActivity" />
 

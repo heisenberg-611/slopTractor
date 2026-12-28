@@ -1,26 +1,19 @@
 package com.sloptractor.aifeed
 
 import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.graphics.Rect
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
+import android.hardware.display.DisplayManager
 import android.os.Build
-import android.text.TextUtils
 import android.util.TypedValue
+import android.view.Display
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
-import kotlin.math.abs
+import android.widget.Toast
+import android.window.SurfaceSyncGroup
 import kotlin.math.roundToInt
 
 /**
@@ -28,15 +21,17 @@ import kotlin.math.roundToInt
  * - When there is no AI match: shows only a small "Report AI" button.
  * - When there is an AI match: shows the matched label + Skip, Keep, and Report AI
  *   in the same pill at the same position.
+ * - The user can hide it or restyle it (see [PillSettingsStore]). Detection keeps running either way.
  */
 class OverlayController(
     private val context: Context,
     private val positionStore: OverlayPositionStore = OverlayPositionStore(context),
+    private val settings: PillSettingsStore = PillSettingsStore(context),
 ) {
 
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    private var pillView: DraggablePillContainer? = null
-    private var layoutParams: WindowManager.LayoutParams? = null
+    private var pillView: PillContainer? = null
+    private var dragLayer: PillDragLayer? = null
 
     private var currentMatch: MatchOverlayState? = null
     private var reportCallback: (() -> Unit)? = null
@@ -57,13 +52,17 @@ class OverlayController(
         val bottom: Int,
     )
 
+    /** Whether the pill is being touched or gliding. Reading the screen then would make it stutter. */
+    val isBusy: Boolean
+        get() = pillView?.isTouched == true || pillView?.drag?.isAnimating == true
+
     /**
      * Shows the compact "Report AI" button (when no match banner is active) or updates
      * the Report AI action on the currently visible pill.
      */
     fun showReportOnly(onReportClick: () -> Unit) {
         reportCallback = onReportClick
-        if (currentMatch != null || pillView != null) {
+        if (pillView != null) {
             // Already displaying the pill (either match or report-only); avoid flicker or interrupting drag.
             return
         }
@@ -109,121 +108,44 @@ class OverlayController(
         removeCurrentView()
     }
 
+    private fun isPillAllowed(): Boolean =
+        !settings.isPaused() && settings.visibility.shouldShow(hasMatch = currentMatch != null)
+
+    private fun pause() {
+        settings.pause()
+        removeCurrentView()
+        Toast.makeText(context, R.string.pill_paused_toast, Toast.LENGTH_LONG).show()
+    }
+
     private fun renderPill() {
+        if (!isPillAllowed()) {
+            removeCurrentView()
+            return
+        }
+
         val match = currentMatch
-        val root = DraggablePillContainer(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.argb(232, 24, 24, 28))
-                cornerRadius = dp(28).toFloat()
-                setStroke(dp(1), Color.argb(115, 255, 255, 255))
-            }
-            elevation = dp(8).toFloat()
-        }
-
-        if (match == null) {
-            // Compact single "Report AI" button (>= 48dp touch target).
-            root.setPadding(dp(4), dp(4), dp(4), dp(4))
-            val reportBtn = makeActionButton(
-                label = context.getString(R.string.pill_report),
-                bgColor = Color.rgb(60, 64, 74),
-                onClick = { reportCallback?.invoke() },
-            ).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                )
-            }
-            root.addView(reportBtn)
-        } else {
-            // Compact match pill: header + Skip / Keep / Report AI row (>= 48dp targets, 8dp gaps).
-            root.setPadding(dp(10), dp(8), dp(10), dp(8))
-
-            val headerRow = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), dp(2), dp(8), dp(8))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                )
-            }
-
-            val titleView = TextView(context).apply {
-                text = match.title
-                setTextColor(Color.WHITE)
-                setTypeface(typeface, Typeface.BOLD)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                maxLines = 1
-            }
-
-            val ruleView = TextView(context).apply {
-                text = context.getString(R.string.pill_rule, match.matchedRule)
-                setTextColor(Color.rgb(255, 209, 102))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            }
-
-            headerRow.addView(titleView)
-            headerRow.addView(ruleView)
-
-            val buttonRow = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                )
-            }
-
-            val skipButton = makeActionButton(
-                label = context.getString(R.string.pill_skip),
-                bgColor = Color.rgb(214, 54, 69),
-                onClick = {
-                    val action = match.onSkip
+        val pillMatch = match?.let { PillContent.Match(it.title, it.matchedRule) }
+        val content = PillContent(context, settings.style)
+        val root = PillContainer(context)
+        content.fill(
+            root = root.content,
+            match = pillMatch,
+            actions = PillContent.Actions(
+                onSkip = {
                     dismissMatch()
-                    action()
+                    match?.onSkip?.invoke()
                 },
-            )
-
-            val keepButton = makeActionButton(
-                label = context.getString(R.string.pill_keep),
-                bgColor = Color.rgb(72, 76, 86),
-                onClick = {
-                    val action = match.onKeep
+                onKeep = {
                     dismissMatch()
-                    action()
+                    match?.onKeep?.invoke()
                 },
-            ).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply {
-                    marginStart = dp(BUTTON_SPACING_DP)
-                }
-            }
-
-            val reportButton = makeActionButton(
-                label = context.getString(R.string.pill_report),
-                bgColor = Color.rgb(52, 56, 66),
-                onClick = { reportCallback?.invoke() },
-            ).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply {
-                    marginStart = dp(BUTTON_SPACING_DP)
-                }
-            }
-
-            buttonRow.addView(skipButton)
-            buttonRow.addView(keepButton)
-            buttonRow.addView(reportButton)
-
-            root.addView(headerRow)
-            root.addView(buttonRow)
-        }
+                onReport = { reportCallback?.invoke() },
+                onHide = ::pause,
+            ),
+        )
+        val layer = PillDragLayer(context, dismissTargetSize = dp(DISMISS_TARGET_SIZE_DP))
+        content.fill(layer.pill, pillMatch, PillContent.Actions())
+        root.mirror = layer.pill
 
         val bounds = computeSafeBounds()
         val measured = measurePill(root, bounds)
@@ -239,72 +161,189 @@ class OverlayController(
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                // Lets the glide bounce slightly past the edge.
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = initialX
             y = initialY
-        }
-
-        root.onDragDelta = { dx, dy ->
-            val lp = layoutParams
-            val v = pillView
-            if (lp != null && v != null) {
-                val safe = computeSafeBounds()
-                val w = v.width.takeIf { it > 0 } ?: measured.first
-                val h = v.height.takeIf { it > 0 } ?: measured.second
-                val maxX = (safe.right - w).coerceAtLeast(safe.left)
-                val maxY = (safe.bottom - h).coerceAtLeast(safe.top)
-                lp.x = (lp.x + dx).coerceIn(safe.left, maxX)
-                lp.y = (lp.y + dy).coerceIn(safe.top, maxY)
-                runCatching { windowManager.updateViewLayout(v, lp) }
+            coverWholeDisplay()
+            // Otherwise the system slides the window to its new place after the pill has landed.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                setCanPlayMoveAnimation(false)
             }
         }
 
-        root.onDragEnd = {
-            val lp = layoutParams
-            val v = pillView
-            if (lp != null && v != null) {
-                val w = v.width.takeIf { it > 0 } ?: measured.first
-                val h = v.height.takeIf { it > 0 } ?: measured.second
-                positionStore.save(
-                    centerX = lp.x + w / 2,
-                    centerY = lp.y + h / 2,
-                )
-            }
-        }
+        root.drag = PillDrag(PillDragHost(root, layer, params))
 
         // Re-clamp once laid out with exact final dimensions.
         root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            val lp = layoutParams ?: return@addOnLayoutChangeListener
-            if (v.width <= 0 || v.height <= 0) return@addOnLayoutChangeListener
-            val safe = computeSafeBounds()
-            val maxX = (safe.right - v.width).coerceAtLeast(safe.left)
-            val maxY = (safe.bottom - v.height).coerceAtLeast(safe.top)
-            val clampedX = lp.x.coerceIn(safe.left, maxX)
-            val clampedY = lp.y.coerceIn(safe.top, maxY)
-            if (clampedX != lp.x || clampedY != lp.y) {
-                lp.x = clampedX
-                lp.y = clampedY
-                runCatching { windowManager.updateViewLayout(v, lp) }
-            }
+            if (v.width <= 0 || v.height <= 0 || isBusy) return@addOnLayoutChangeListener
+            val area = allowedTopLeft(v.width, v.height, computeSafeBounds())
+            moveWindow(root, params, params.x.coerceIn(area.left, area.right), params.y.coerceIn(area.top, area.bottom))
         }
 
         removeCurrentView()
         runCatching {
+            windowManager.addView(layer, dragLayerParams())
+            dragLayer = layer
+        }
+        runCatching {
             windowManager.addView(root, params)
             pillView = root
-            layoutParams = params
         }
     }
 
+    private fun moveWindow(view: View, params: WindowManager.LayoutParams, x: Int, y: Int) {
+        if (view !== pillView || (x == params.x && y == params.y)) return
+        params.x = x
+        params.y = y
+        runCatching { windowManager.updateViewLayout(view, params) }
+    }
+
+    /** Where the pill's top-left corner may be so that the whole pill stays within [bounds]. */
+    private fun allowedTopLeft(pillWidth: Int, pillHeight: Int, bounds: SafeBounds) = Rect(
+        bounds.left,
+        bounds.top,
+        (bounds.right - pillWidth).coerceAtLeast(bounds.left),
+        (bounds.bottom - pillHeight).coerceAtLeast(bounds.top),
+    )
+
     private fun removeCurrentView() {
+        dragLayer?.let { runCatching { windowManager.removeViewImmediate(it) } }
+        dragLayer = null
         val view = pillView ?: return
+        view.drag?.stop()
         pillView = null
-        layoutParams = null
         runCatching {
             windowManager.removeViewImmediate(view)
+        }
+    }
+
+    private fun dismissTargetCenter(bounds: SafeBounds) =
+        Point(bounds.screenWidth / 2, bounds.bottom - dp(DISMISS_TARGET_BOTTOM_DP))
+
+    private fun dragLayerParams() = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        coverWholeDisplay()
+        // Applies only while the layer is visible, that is, while the pill is touched or moving.
+        preferredRefreshRate = highestRefreshRate()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            isFrameRatePowerSavingsBalanced = false
+        }
+    }
+
+    /** The fastest rate the display offers at its current resolution, or 0 for no preference. */
+    private fun highestRefreshRate(): Float {
+        val display = (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+            .getDisplay(Display.DEFAULT_DISPLAY) ?: return 0f
+        val current = display.mode
+        return display.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxOfOrNull { it.refreshRate } ?: 0f
+    }
+
+    /** Makes [changes] to views in two windows appear on screen together. */
+    private fun inSameFrame(first: View, second: View, changes: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val windows = listOfNotNull(first.rootSurfaceControl, second.rootSurfaceControl)
+            val sync = SurfaceSyncGroup("pill hand-over")
+            windows.forEach { sync.add(it, null) }
+            changes()
+            sync.markSyncReady()
+        } else {
+            // Both windows draw in the same pass, so at worst they are one frame apart.
+            changes()
+        }
+    }
+
+    /**
+     * Shows the moving pill in [layer] and keeps the touchable window still until it lands.
+     * Exactly one of the two is visible in every frame: overlapping see-through pills look darker.
+     */
+    private inner class PillDragHost(
+        private val root: PillContainer,
+        private val layer: PillDragLayer,
+        private val params: WindowManager.LayoutParams,
+    ) : PillDrag.Host {
+
+        private var isLifted = false
+
+        override var x = 0f
+            private set
+        override var y = 0f
+            private set
+
+        override fun restingArea() = allowedTopLeft(root.width, root.height, computeSafeBounds())
+
+        override fun dismissPosition(): Point {
+            val center = dismissTargetCenter(computeSafeBounds())
+            return Point(center.x - root.width / 2, center.y - root.height / 2)
+        }
+
+        override fun moveTo(x: Float, y: Float) {
+            this.x = x
+            this.y = y
+            layer.movePill(x, y)
+        }
+
+        override fun onTouchDown() {
+            layer.prepare()
+            if (!isLifted) moveTo(params.x.toFloat(), params.y.toFloat())
+        }
+
+        override fun onLifted() {
+            if (isLifted) return
+            isLifted = true
+            inSameFrame(root, layer) {
+                layer.setPillVisible(true)
+                root.content.visibility = View.INVISIBLE
+            }
+        }
+
+        override fun onLanded() {
+            if (isLifted) {
+                isLifted = false
+                inSameFrame(root, layer) {
+                    root.content.visibility = View.VISIBLE
+                    layer.setPillVisible(false)
+                }
+            }
+            layer.hideAfter(LAYER_HIDE_DELAY_MS)
+        }
+
+        override fun showDismissTarget(visible: Boolean) =
+            layer.showDismissTarget(visible, dismissTargetCenter(computeSafeBounds()))
+
+        override fun onCapturedChanged(captured: Boolean) {
+            root.setCaptured(captured)
+            layer.setDismissTargetActive(captured)
+        }
+
+        override fun onRestingPlaceChosen(x: Int, y: Int) {
+            positionStore.save(centerX = x + root.width / 2, centerY = y + root.height / 2)
+            // Move the invisible touchable window right away, so it is in place when the pill lands.
+            moveWindow(root, params, x, y)
+        }
+
+        override fun onDismissed() = pause()
+    }
+
+    /** Makes x and y mean the same as in [computeSafeBounds], also next to a camera cutout. */
+    private fun WindowManager.LayoutParams.coverWholeDisplay() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
     }
 
@@ -323,22 +362,21 @@ class OverlayController(
         pillHeight: Int,
         bounds: SafeBounds,
     ): Pair<Int, Int> {
-        val maxX = (bounds.right - pillWidth).coerceAtLeast(bounds.left)
-        val maxY = (bounds.bottom - pillHeight).coerceAtLeast(bounds.top)
+        val area = allowedTopLeft(pillWidth, pillHeight, bounds)
 
         val saved = positionStore.load()
         if (saved != null) {
-            val x = (saved.centerX - pillWidth / 2).coerceIn(bounds.left, maxX)
-            val y = (saved.centerY - pillHeight / 2).coerceIn(bounds.top, maxY)
+            val x = (saved.centerX - pillWidth / 2).coerceIn(area.left, area.right)
+            val y = (saved.centerY - pillHeight / 2).coerceIn(area.top, area.bottom)
             return x to y
         }
 
         // Default: right side (clear of the right-side like/comment/share column),
         // ~25% up from the bottom (clear of bottom nav bar & creator/caption row).
         val defaultRightEdge = bounds.screenWidth - dp(RIGHT_ACTION_COLUMN_CLEARANCE_DP)
-        val defaultX = (defaultRightEdge - pillWidth).coerceIn(bounds.left, maxX)
+        val defaultX = (defaultRightEdge - pillWidth).coerceIn(area.left, area.right)
         val targetCenterY = (bounds.screenHeight * DEFAULT_VERTICAL_CENTER_RATIO).roundToInt()
-        val defaultY = (targetCenterY - pillHeight / 2).coerceIn(bounds.top, maxY)
+        val defaultY = (targetCenterY - pillHeight / 2).coerceIn(area.top, area.bottom)
         return defaultX to defaultY
     }
 
@@ -348,13 +386,10 @@ class OverlayController(
             val metrics = windowManager.currentWindowMetrics
             val screenRect: Rect = metrics.bounds
             val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
-                WindowInsets.Type.systemBars() or
-                    WindowInsets.Type.displayCutout() or
-                    WindowInsets.Type.systemGestures(),
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
             )
-            val left = (insets.left + margin).coerceAtLeast(dp(GESTURE_EDGE_FALLBACK_DP))
-            val right = (screenRect.width() - insets.right - margin)
-                .coerceAtMost(screenRect.width() - dp(GESTURE_EDGE_FALLBACK_DP))
+            val left = insets.left + margin
+            val right = screenRect.width() - insets.right - margin
             val top = insets.top + margin
             val bottom = screenRect.height() - insets.bottom - margin
             return SafeBounds(
@@ -368,39 +403,14 @@ class OverlayController(
         }
 
         val dm = context.resources.displayMetrics
-        val gestureSide = dp(GESTURE_EDGE_FALLBACK_DP)
         return SafeBounds(
             screenWidth = dm.widthPixels,
             screenHeight = dm.heightPixels,
-            left = gestureSide,
+            left = margin,
             top = dp(36),
-            right = (dm.widthPixels - gestureSide).coerceAtLeast(gestureSide),
+            right = (dm.widthPixels - margin).coerceAtLeast(margin),
             bottom = (dm.heightPixels - dp(56)).coerceAtLeast(dp(36)),
         )
-    }
-
-    private fun makeActionButton(
-        label: String,
-        bgColor: Int,
-        onClick: () -> Unit,
-    ): Button = Button(context).apply {
-        text = label
-        isAllCaps = false
-        setTextColor(Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        val minTarget = dp(MIN_TOUCH_TARGET_DP)
-        minWidth = minTarget
-        minimumWidth = minTarget
-        minHeight = minTarget
-        minimumHeight = minTarget
-        setPadding(dp(12), dp(8), dp(12), dp(8))
-        val shape = GradientDrawable().apply {
-            setColor(bgColor)
-            cornerRadius = dp(24).toFloat()
-        }
-        background = RippleDrawable(ColorStateList.valueOf(Color.argb(80, 255, 255, 255)), shape, null)
-        stateListAnimator = null
-        setOnClickListener { onClick() }
     }
 
     private fun dp(value: Int): Int =
@@ -410,90 +420,14 @@ class OverlayController(
             context.resources.displayMetrics,
         ).toInt()
 
-    /**
-     * Container that lets the user drag the pill from anywhere on it while preserving
-     * normal button clicks when movement stays below touchSlop.
-     */
-    private class DraggablePillContainer(context: Context) : LinearLayout(context) {
-        private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
-        private var downRawX = 0f
-        private var downRawY = 0f
-        private var lastRawX = 0f
-        private var lastRawY = 0f
-        private var dragging = false
-
-        var onDragDelta: ((dx: Int, dy: Int) -> Unit)? = null
-        var onDragEnd: (() -> Unit)? = null
-
-        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downRawX = ev.rawX
-                    downRawY = ev.rawY
-                    lastRawX = ev.rawX
-                    lastRawY = ev.rawY
-                    dragging = false
-                    return false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = ev.rawX - downRawX
-                    val dy = ev.rawY - downRawY
-                    if (abs(dx) > touchSlop || abs(dy) > touchSlop) {
-                        dragging = true
-                        lastRawX = ev.rawX
-                        lastRawY = ev.rawY
-                        return true
-                    }
-                    return false
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    dragging = false
-                    return false
-                }
-            }
-            return false
-        }
-
-        override fun onTouchEvent(ev: MotionEvent): Boolean {
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downRawX = ev.rawX
-                    downRawY = ev.rawY
-                    lastRawX = ev.rawX
-                    lastRawY = ev.rawY
-                    dragging = false
-                    return true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = ev.rawX - lastRawX
-                    val dy = ev.rawY - lastRawY
-                    if (!dragging && (abs(ev.rawX - downRawX) > touchSlop || abs(ev.rawY - downRawY) > touchSlop)) {
-                        dragging = true
-                    }
-                    if (dragging) {
-                        lastRawX = ev.rawX
-                        lastRawY = ev.rawY
-                        onDragDelta?.invoke(dx.roundToInt(), dy.roundToInt())
-                    }
-                    return true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (dragging) {
-                        dragging = false
-                        onDragEnd?.invoke()
-                    }
-                    return true
-                }
-            }
-            return super.onTouchEvent(ev)
-        }
-    }
-
     companion object {
         private const val MIN_TOUCH_TARGET_DP = 48
-        private const val BUTTON_SPACING_DP = 8
-        private const val EDGE_MARGIN_DP = 8
-        private const val GESTURE_EDGE_FALLBACK_DP = 20
+
+        // Long enough for the hand-over frame to be shown before the layer's window goes away.
+        private const val LAYER_HIDE_DELAY_MS = 100L
+        private const val DISMISS_TARGET_SIZE_DP = 96
+        private const val DISMISS_TARGET_BOTTOM_DP = 88
+        private const val EDGE_MARGIN_DP = 4
         // Leaves room for Instagram Reels / YouTube Shorts right-side Like/Comment/Share column.
         private const val RIGHT_ACTION_COLUMN_CLEARANCE_DP = 68
         // ~25% up from the bottom of the screen.

@@ -2,6 +2,99 @@
 
 Newest first. The format is described in [CLAUDE.md](CLAUDE.md).
 
+## 2026-12-28 22:10 +0600: See-through pill no longer flickers after a drag
+
+Unreleased. Reported by testing on a phone with low opacity.
+
+**Fixed**
+- For about 40 ms at the start and end of a drag, the real pill and its moving picture were both visible. Two see-through pills on top of each other look darker, which showed as a flicker. They now swap in a single frame. Android 14 and newer guarantee this (`SurfaceSyncGroup`); on older versions the two can be one frame apart.
+
+**Verified:** unit tests, lint without errors, debug and release builds.
+
+**Not verified:** the swap at low opacity on a phone.
+
+## 2026-12-28 22:08 +0600: Faster pill dragging
+
+Unreleased. Reported by testing on a phone: the drag had a low frame rate.
+
+**Measured on the phone (CPH2719) with the previous version:** the app drew most frames 11 ms apart, but 263 of 301 frames had high input latency, and the display ran at 90 Hz of a possible 120 Hz. Each drag step moved a window, which goes through the system process.
+
+**Fixed**
+- While it moves, the pill is now drawn in a see-through, display-sized layer that takes no touches, and is moved by the GPU. The touchable window moves once, when the pill is let go.
+- All screen reading moved to a background thread. It waits for Instagram or YouTube, and blocked the pill: with the layer alone, 5% of frames still took 81 ms or more. The check for having left the app, once a second, ran even during a drag.
+- The layer asks for the display's highest refresh rate. It is only visible while the pill is touched or moving. The phone may still choose a lower rate.
+
+**Measured after, same phone, one session each:**
+
+| Frame time | Before | After |
+|---|---|---|
+| 90th percentile | 17 ms | 10 ms |
+| 95th percentile | 18 ms | 13 ms |
+| 99th percentile | 42 ms | 30 ms |
+| Janky frames | 6.0% | 3.7% |
+
+One frame at 90 Hz is 11 ms. "High input latency" barely changed (87% to 78% of frames), so it was not good evidence for the cause. The display was still at 90 Hz when sampled; whether it rises during a drag was not seen.
+
+**Known:** during a glide the touchable window is already at the destination, so a moving pill is caught there and not where it is drawn.
+
+**Verified:** unit tests, lint without errors, debug and release builds.
+
+## 2026-12-28 22:05 +0600: Pill moves like a chat head
+
+Unreleased.
+
+**Added**
+- When let go, the pill glides to the nearest side with a small bounce. A flick carries it across the screen, and it can be caught mid-glide.
+- While dragging, an X appears at the bottom. The pill is pulled in when close, with a short vibration, and dropping it there hides it for 10 minutes.
+- The pill shrinks slightly while held.
+- Screen readers get a "Hide for 10 minutes" action on the pill's buttons instead of dragging.
+
+**Changed**
+- Long-press no longer hides the pill, because holding it before a drag would trigger that.
+- The pill always rests at the left or right side after a drag. The default position is unchanged.
+- Movement and touch handling moved from `OverlayController` to `PillDrag` and `PillContainer`, with the maths in `logic/PillPhysics`. No library was added.
+- Scans also wait while the pill glides.
+
+**Verified:** unit tests (5 new, including 60, 90 and 120 Hz), lint without errors, debug and release builds.
+
+**Not verified:** the feel on a phone, and the screen reader action. On the right side the pill can cover Like, Comment and Share, depending on its height.
+
+## 2026-12-28 21:59 +0600: Smoother pill dragging, matching preview
+
+Unreleased. Reported by testing on a phone.
+
+**Fixed: dragging**
+- Screen scans (84 to 165 ms in phone logs) run on the thread that moves the pill, so it froze during a drag. Scans now wait until the finger is lifted.
+- The system animated every window move. This is now off on Android 14 and newer; older versions have no public setting for it.
+- Each movement recalculated the screen limits and rounded the distance. Limits are now read once per drag, and distance is measured from the start.
+- The pill kept 97 px (on the test phone) away from the sides to avoid the back gesture zones. It can now go almost to the edge.
+- The camera cutout was not accounted for, so the stored position could differ from the real one.
+
+**Fixed: design**
+- The overlay and the app inherited button styles from different themes. The pill now sets its whole look itself.
+- The preview now shows both forms: the small button on most videos, and the large one when AI is found.
+
+**Verified:** unit tests, lint without errors, debug and release builds. The causes were checked against scan times, window attributes and insets read from the phone.
+
+**Not verified:** how the drag feels, and the look of the real pill next to the preview.
+
+## 2026-12-28 21:53 +0600: Pill customization and hiding
+
+Unreleased.
+
+**Added**
+- A Pill screen with size, colour, opacity and a live preview. Resetting the pill position moved there.
+- Show the pill on every video, only when AI is found, or never.
+- Long-pressing a pill button hides it for 10 minutes. The Pill screen can end that early.
+- Exported logs include the pill settings.
+
+**Changed**
+- The pill's look moved from `OverlayController` to `PillContent`, which the preview shares.
+
+**Verified:** unit tests (2 new), lint without errors, debug and release builds. The main screen from the previous entry was seen working on a phone (Android 16, dark mode).
+
+**Not verified:** the new pill styles, long-press and Pill screen on a phone.
+
 ## 2026-12-28 21:48 +0600: Shorter main screen and exportable diagnostic log
 
 Unreleased.

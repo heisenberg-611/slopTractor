@@ -16,7 +16,10 @@ Android accessibility service that flags AI-labelled Instagram Reels and YouTube
 
 - `logic/`: matching, screen detection, handle extraction, video tracking, scan timing. Pure Kotlin with no `android.*` imports. Pass time in as a parameter.
 - `AiFeedAccessibilityService`: Android wiring only. Move any decision that can be tested into `logic/`.
-- `OverlayController`: the only class that touches `WindowManager`.
+- `OverlayController`: the only class that touches `WindowManager`. It also decides whether the pill may show.
+- `PillDrag` and `PillContainer`: how the pill moves and handles touch. The maths is in `logic/PillPhysics`.
+- `PillDragLayer`: draws the pill while it moves. Never move a window once per frame; it lags behind the finger.
+- `PillContent`: how the pill looks. The overlay and the settings preview both use it, so change it only there. Set every visual property explicitly: services and activities have different default themes.
 - Settings: the main screen holds only status, switches and links. Anything that can grow into a list gets its own `SubScreenActivity`.
 - `*Store`: one class per `SharedPreferences` file, with private key constants. Never rename a key without migrating it.
 
@@ -26,10 +29,11 @@ Android accessibility service that flags AI-labelled Instagram Reels and YouTube
 - Name timing, size and threshold constants with their unit (`_MS`, `_DP`).
 - Avoid `!!` outside tests. Use `runCatching` only around `WindowManager` calls that can race with window removal.
 - Comments explain why, not what. Update a comment when the behaviour it describes changes.
-- Everything runs on the main thread. Keep scans bounded (`MAX_NODES`, `MAX_TREE_DEPTH`).
+- Never read accessibility nodes on the main thread; it waits for the other app and freezes the pill. Use `readInBackground`, and touch service state only in its result callback. Keep scans bounded (`MAX_NODES`, `MAX_TREE_DEPTH`).
+- Do not replace the pill while it is touched or gliding (`OverlayController.isBusy`).
 - Every posted `Runnable` must be cancelled in `clearActiveSession()`.
 - `minSdk` is 26. Guard newer APIs with a version check or a `values-vNN` folder.
-- Touch targets are at least 48dp.
+- Touch targets are at least 48dp, including the small pill.
 - User-facing text goes in `strings.xml`, colours in `colors.xml` with a `values-night` version, and screens in XML layouts. The overlay pill is built in code.
 
 ## Detection rules

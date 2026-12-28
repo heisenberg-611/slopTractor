@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <include layout="@layout/header" />
+
+    <!-- Stays in view while the options scroll. The gradient stands in for a video. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="248dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_preview"
+        android:gravity="center"
+        android:importantForAccessibility="noHideDescendants"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/Text"
+            android:layout_width="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:text="@string/pill_preview_normal" />
+
+        <LinearLayout
+            android:id="@+id/preview_normal"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <TextView
+            style="@style/Text"
+            android:layout_width="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="4dp"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:text="@string/pill_preview_match" />
+
+        <LinearLayout
+            android:id="@+id/preview_match"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="16dp">
+
+            <LinearLayout
+                android:id="@+id/pause_card"
+                style="@style/Card">
+
+                <TextView
+                    style="@style/Text"
+                    android:text="@string/pill_paused" />
+
+                <Button
+                    android:id="@+id/end_pause"
+                    style="@style/PrimaryButton"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/pill_show_now" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/Card">
+
+                <TextView
+                    style="@style/Text.Header"
+                    android:text="@string/pill_visibility_header" />
+
+                <RadioGroup
+                    android:id="@+id/visibility"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <RadioButton
+                        android:id="@+id/visibility_always"
+                        style="@style/Text"
+                        android:minHeight="48dp"
+                        android:text="@string/pill_always" />
+
+                    <RadioButton
+                        android:id="@+id/visibility_matches"
+                        style="@style/Text"
+                        android:minHeight="48dp"
+                        android:text="@string/pill_matches_only" />
+
+                    <RadioButton
+                        android:id="@+id/visibility_hidden"
+                        style="@style/Text"
+                        android:minHeight="48dp"
+                        android:text="@string/pill_hidden" />
+                </RadioGroup>
+
+                <TextView
+                    style="@style/Text.Hint"
+                    android:text="@string/pill_visibility_hint" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/Card">
+
+                <TextView
+                    style="@style/Text.Header"
+                    android:text="@string/pill_size_header" />
+
+                <RadioGroup
+                    android:id="@+id/size"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/size_small"
+                        style="@style/Text"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:minHeight="48dp"
+                        android:text="@string/pill_size_small" />
+
+                    <RadioButton
+                        android:id="@+id/size_medium"
+                        style="@style/Text"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:minHeight="48dp"
+                        android:text="@string/pill_size_medium" />
+
+                    <RadioButton
+                        android:id="@+id/size_large"
+                        style="@style/Text"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:minHeight="48dp"
+                        android:text="@string/pill_size_large" />
+                </RadioGroup>
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/Card">
+
+                <TextView
+                    style="@style/Text.Header"
+                    android:text="@string/pill_color_header" />
+
+                <RadioGroup
+                    android:id="@+id/color"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/color_dark"
+                        style="@style/Text"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:minHeight="48dp"
+                        android:text="@string/pill_color_dark" />
+
+                    <RadioButton
+                        android:id="@+id/color_light"
+                        style="@style/Text"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:minHeight="48dp"
+                        android:text="@string/pill_color_light" />
+
+                    <RadioButton
+                        android:id="@+id/color_green"
+                        style="@style/Text"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:minHeight="48dp"
+                        android:text="@string/pill_color_green" />
+                </RadioGroup>
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/Card">
+
+                <TextView
+                    android:id="@+id/opacity_label"
+                    style="@style/Text.Header" />
+
+                <SeekBar
+                    android:id="@+id/opacity"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:contentDescription="@string/pill_opacity_description" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/reset_position"
+                style="@style/TextButton"
+                android:layout_marginTop="8dp"
+                android:text="@string/reset_position" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

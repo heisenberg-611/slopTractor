@@ -21,6 +21,7 @@ SlopTractor inspects visible accessibility metadata **only** while you are on **
 3. **Local creator blocklist**: tap **Report & skip** on any Reel or Short to save that creator's handle locally and move to the next video. Their future videos are flagged. Remove a creator any time in the app.
 
 ### Overlay & Controls
+- **Pill settings**: choose size, colour and opacity with a live preview, and show the pill on every video, only when AI is found, or never. Drag it like a chat head: it glides to the nearest side, and dropping it on the ✕ hides it for 10 minutes. Detection and auto-skip keep working while it is hidden.
 - **Single compact, draggable pill** in the lower-right area of the screen (clear of the Like/Comment/Share column, creator name, caption, and bottom nav bar; position saved locally with a **Reset pill position** option in the app).
 - When a video matches, the pill shows the label + matched rule alongside **Skip**, **Keep**, and **Report & skip** (`>= 48dp` touch targets).
 - **Skip** and **Report & skip** perform one upward swipe. By default, SlopTractor **never swipes without a tap**; an opt-in **Auto-skip AI videos** toggle is available in the app (off by default).

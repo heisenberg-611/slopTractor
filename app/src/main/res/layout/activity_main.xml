@@ -55,12 +55,6 @@
             <TextView
                 style="@style/Text.Hint"
                 android:text="@string/auto_skip_hint" />
-
-            <Button
-                android:id="@+id/reset_position"
-                style="@style/TextButton"
-                android:layout_marginTop="8dp"
-                android:text="@string/reset_position" />
         </LinearLayout>
 
         <LinearLayout
@@ -69,6 +63,10 @@
             android:paddingTop="8dp"
             android:paddingEnd="0dp"
             android:paddingBottom="8dp">
+
+            <include
+                android:id="@+id/menu_pill"
+                layout="@layout/row_menu" />
 
             <include
                 android:id="@+id/menu_creators"
