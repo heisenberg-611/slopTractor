@@ -2,6 +2,14 @@
 
 Newest first. The format is described in [CLAUDE.md](CLAUDE.md).
 
+## 2026-12-28 22:16 +0600: 0.2 prepared for release
+
+`versionName` 0.2, `versionCode` 2. Contains every "Unreleased" entry since 0.1.
+
+**Verified:** unit tests, lint without errors, signed release build. Reporting, creator lookup on Instagram and dragging were tried on one phone (CPH2719, Android 16) with debug builds.
+
+**Not verified:** YouTube Shorts, Android 8 to 15, light mode, screen readers, log export, and the see-through pill fix.
+
 ## 2026-12-28 22:10 +0600: See-through pill no longer flickers after a drag
 
 Unreleased. Reported by testing on a phone with low opacity.
