@@ -1,13 +1,28 @@
 package com.sloptractor.aifeed.logic
 
-enum class TargetApp(val packageName: String, val displayName: String) {
+enum class TargetApp(
+    val packageName: String,
+    val displayName: String,
+    val alternatePackageNames: Set<String> = emptySet(),
+) {
     INSTAGRAM("com.instagram.android", "Instagram"),
-    YOUTUBE("com.google.android.youtube", "YouTube"),
+    YOUTUBE(
+        packageName = "com.google.android.youtube",
+        displayName = "YouTube",
+        alternatePackageNames = setOf("app.morphe.android.youtube"),
+    ),
     ;
 
+    val allPackageNames: List<String>
+        get() = listOf(packageName) + alternatePackageNames
+
     companion object {
-        fun fromPackageName(packageName: String?): TargetApp? =
-            entries.firstOrNull { it.packageName == packageName }
+        fun fromPackageName(packageName: String?): TargetApp? {
+            if (packageName == null) return null
+            return entries.firstOrNull {
+                it.packageName == packageName || packageName in it.alternatePackageNames
+            }
+        }
     }
 }
 

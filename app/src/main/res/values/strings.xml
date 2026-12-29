@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">SlopTractor</string>
     <string name="accessibility_service_label">SlopTractor AI Label Test</string>
-    <string name="accessibility_service_description">Reads visible text and content descriptions only on Instagram Reels and YouTube Shorts to detect AI labels locally. No internet access. Swipes up only when you tap Skip or Report, or automatically if you turn on Auto-skip.</string>
+    <string name="accessibility_service_description">Reads visible text and content descriptions only on Instagram Reels and YouTube Shorts (including Morphe YouTube) to detect AI labels locally. No internet access. Swipes up only when you tap Skip or Report, or automatically if you turn on Auto-skip.</string>
 
     <!-- Overlay pill -->
     <string name="pill_skip">Skip</string>
@@ -102,5 +102,5 @@
     <!-- Accessibility disclosure -->
     <string name="disclosure_title">Before you turn this on</string>
     <string name="disclosure_continue">Continue to settings</string>
-    <string name="disclosure_message">SlopTractor uses Android\'s accessibility service.\n\n• Where: only Instagram and YouTube, and only on Reels and Shorts.\n\n• What it reads: visible text and descriptions, to find AI labels, reported creators and your keywords. If you record a diagnostic log, this text is also saved on your phone until you delete it. Test (debug) builds record by default and also write to the system log.\n\n• Privacy: the app has no internet permission. Nothing leaves your phone.\n\n• Swiping: it swipes up only when you tap Skip or Report. If you turn on Auto-skip, matched videos are swiped automatically.\n\nAndroid 13 or newer: if the switch is greyed out, open App info for SlopTractor, tap ⋮, then Allow restricted settings.</string>
+    <string name="disclosure_message">SlopTractor uses Android\'s accessibility service.\n\n• Where: only Instagram and YouTube (including Morphe YouTube), and only on Reels and Shorts.\n\n• What it reads: visible text and descriptions, to find AI labels, reported creators and your keywords. If you record a diagnostic log, this text is also saved on your phone until you delete it. Test (debug) builds record by default and also write to the system log.\n\n• Privacy: the app has no internet permission. Nothing leaves your phone.\n\n• Swiping: it swipes up only when you tap Skip or Report. If you turn on Auto-skip, matched videos are swiped automatically.\n\nAndroid 13 or newer: if the switch is greyed out, open App info for SlopTractor, tap ⋮, then Allow restricted settings.</string>
 </resources>

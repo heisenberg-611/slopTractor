@@ -186,4 +186,20 @@ class RuleMatchingAndBlocklistTest {
         assertEquals(true, returned.isNewVideo)
         assertEquals(false, returned.overlayAlreadyHandled)
     }
+
+    @Test
+    fun recognisesMorpheYouTubePackageAndShortsIds() {
+        val app = TargetApp.fromPackageName("app.morphe.android.youtube")
+        assertEquals(TargetApp.YOUTUBE, app)
+
+        val shortsNodes = listOf(
+            NodeSnapshot(
+                text = "",
+                contentDescription = "AI: Content was made with AI",
+                viewIdResourceName = "app.morphe.android.youtube:id/reel_metapanel",
+                className = "android.view.ViewGroup",
+            ),
+        )
+        assertEquals(true, FeedScreenDetector.isReelsOrShortsScreen(app!!, shortsNodes))
+    }
 }

@@ -163,7 +163,7 @@ class LogsActivity : SubScreenActivity(R.layout.activity_logs, R.string.logs_hea
             "SlopTractor ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE})",
             "Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
             "Language: ${Locale.getDefault().toLanguageTag()}",
-            TargetApp.entries.joinToString { "${it.displayName} ${versionOf(it.packageName)}" },
+            installedAppVersions(),
             "Auto-skip: ${if (keywordStore.isAutoSkipEnabled()) "on" else "off"}",
             "Pill: ${pill.visibility}, ${pill.style}, paused=${pill.isPaused()}",
             "Keywords: ${keywordStore.getKeywords().joinToString(" | ")}",
@@ -171,12 +171,25 @@ class LogsActivity : SubScreenActivity(R.layout.activity_logs, R.string.logs_hea
         ).joinToString("\n")
     }
 
-    private fun versionOf(packageName: String): String =
+    private fun installedAppVersions(): String =
+        TargetApp.entries.flatMap { app ->
+            val primary = "${app.displayName} ${versionOf(app.packageName)}"
+            val alternates = app.alternatePackageNames.mapNotNull { pkg ->
+                val version = installedVersionOrNull(pkg) ?: return@mapNotNull null
+                "$pkg $version"
+            }
+            listOf(primary) + alternates
+        }.joinToString()
+
+    private fun installedVersionOrNull(packageName: String): String? =
         try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
         } catch (_: PackageManager.NameNotFoundException) {
-            "not installed"
+            null
         }
+
+    private fun versionOf(packageName: String): String =
+        installedVersionOrNull(packageName) ?: "not installed"
 
     private fun confirmDelete() {
         AlertDialog.Builder(this)

@@ -2,6 +2,20 @@
 
 Newest first. The format is described in [CLAUDE.md](CLAUDE.md).
 
+## 2026-12-28 23:56 +0600: Support Morphe YouTube (`app.morphe.android.youtube`)
+
+Unreleased.
+
+**Changed**
+- Added `app.morphe.android.youtube` as an alternate YouTube package in `TargetApp`, `accessibility_service_config.xml`, and `AndroidManifest.xml` `<queries>`.
+- Included installed alternate YouTube package versions in exported diagnostic log headers (`LogsActivity`).
+- Updated service description, disclosure dialog text, and `README.md` to reflect the added package.
+- Added unit test verifying `app.morphe.android.youtube` resolves to `TargetApp.YOUTUBE` and matches Shorts view IDs.
+
+**Verified:** unit tests, lint without errors, debug build.
+
+**Not verified:** real-device testing on `app.morphe.android.youtube`.
+
 ## 2026-12-28 22:22 +0600: Declutter repository
 
 Unreleased.

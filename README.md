@@ -12,7 +12,7 @@
 
 ## What It Does
 
-SlopTractor inspects visible accessibility metadata **only** while you are on **Instagram Reels** (`com.instagram.android`) or **YouTube Shorts** (`com.google.android.youtube`) and flags AI-labeled content using two rule types:
+SlopTractor inspects visible accessibility metadata **only** while you are on **Instagram Reels** (`com.instagram.android`) or **YouTube Shorts** (`com.google.android.youtube`, `app.morphe.android.youtube`) and flags AI-labeled content using two rule types:
 
 1. **Official platform labels** (exact match on `contentDescription` with blank `text`, so captions saying `"AI content"` never count as an official badge):
    - Instagram Reels: `"AI content"` → **`Labelled AI`**, `"AI-generated profile"` → **`AI profile`**
@@ -30,7 +30,7 @@ SlopTractor inspects visible accessibility metadata **only** while you are on **
 ## Privacy
 
 - **No `INTERNET` permission** — nothing ever leaves your device.
-- Scoped strictly to `com.instagram.android` and `com.google.android.youtube`, and inactive outside Reels/Shorts screens.
+- Scoped strictly to `com.instagram.android`, `com.google.android.youtube`, and `app.morphe.android.youtube`, and inactive outside Reels/Shorts screens.
 - Explicit disclosure dialog shown before opening Android Accessibility Settings.
 - An optional **diagnostic log** contains text from the Reels and Shorts you watch. It is off by default in release builds, stays in the app's private storage, and leaves it only if you export it.
 - System log output (`AIFEED` in Logcat) is disabled in release builds.
