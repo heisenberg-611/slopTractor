@@ -39,10 +39,38 @@ SlopTractor inspects visible accessibility metadata **only** while you are on **
 
 Download the latest signed APK from [GitHub Releases](https://github.com/heisenberg-611/slopTractor/releases).
 
-1. Tap the downloaded APK to install (allow *"Install unknown apps"* if prompted).
-2. Open **SlopTractor** → tap **Turn on** → read the disclosure → **Continue to settings**.
-3. Go to **Downloaded apps** (or **Installed apps**) → **SlopTractor AI Label Test** and toggle it **ON**.
-   - **Android 13+ ("Restricted setting" popup)**: Tap **OK**, long-press the **SlopTractor** app icon → **App info** → tap **⋮** (top-right) → **Allow restricted settings** (on some OEMs, scroll to the bottom of App info instead), authenticate, then return to Accessibility Settings and turn it **ON**.
+### How to Install (Android 8+)
+
+> **Why Google Play Protect may block this APK:**  
+> In some regions, Google Play Protect automatically blocks sideloaded APKs that use Android's `AccessibilityService` (showing *"App blocked to protect your device"* with no *"Install anyway"* button). **SlopTractor has no `INTERNET` permission** — everything runs locally on your device and you can inspect the full source code in this repo.
+
+#### Option A — Install on your phone (no computer)
+1. Download the `.apk` file below.
+2. If you see **"App blocked to protect your device"**:
+   - Open **Google Play Store** → tap your **profile icon** (top-right) → **Play Protect** → **⚙️ (Settings)**.
+   - Temporarily turn **OFF** *"Scan apps with Play Protect"*.
+   - Tap the downloaded `.apk` to install it (allow *"Install unknown apps"* if prompted).
+   - **Important:** Go back to **Play Protect → ⚙️** and turn *"Scan apps with Play Protect"* right back **ON**.
+
+#### Option B — Install via ADB (recommended if you have a computer)
+Installing over USB bypasses the sideload block without changing Play Protect settings:
+```bash
+adb install -r SlopTractor.apk
+```
+
+---
+
+### Enable the Accessibility Service
+
+### You will most likely face issue 3. So, follow the steps.
+
+
+1. Open **SlopTractor** → tap **Enable Accessibility Service** → read the disclosure → **Continue to Settings**.
+2. Go to **Downloaded apps** (or **Installed apps**) → **SlopTractor** and toggle it **ON**. 
+3. **Android 13+ ("Restricted setting" popup):** (You need to actually press the grayed out slopTractor in the downloaded app in the accessibility settings to get the **⋮** which will enable a menu → **Allow restricted settings**
+   - Tap **OK** on the popup.
+   - Long-press the **SlopTractor** app icon → **App info** → tap **⋮** (top-right) → **Allow restricted settings** *(on some phones, scroll to the bottom of App info instead)*.
+   - Authenticate, then return to **Accessibility Settings** and turn **SlopTractor** **ON**.
 
 ## Reporting a Bug
 
