@@ -1,5 +1,6 @@
 import com.sloptractor.aifeed.logic.CaptionClassifier
 import com.sloptractor.aifeed.logic.DatabaseFile
+import com.sloptractor.aifeed.logic.DatabaseNames
 import com.sloptractor.aifeed.logic.DetectionData
 import com.sloptractor.aifeed.logic.ExampleBook
 import com.sloptractor.aifeed.logic.LearningExample
@@ -63,6 +64,7 @@ private fun buildDatabase() {
         keywords = source.keywords,
         screenIds = source.screenIds,
         classifier = trainShared() ?: published?.classifier,
+        latestApp = source.latestApp,
     )
     val privateKey = KeyFactory.getInstance("EC")
         .generatePrivate(PKCS8EncodedKeySpec(Base64.getDecoder().decode(KEY_FILE.readText().trim())))
@@ -70,7 +72,10 @@ private fun buildDatabase() {
     DatabaseFile.open(file, publicKey) ?: fail("The app would reject this file: wrong key, or too large")
     DATABASE_FILE.writeBytes(file)
     val model = if (data.classifier == null) "no caption model" else "with caption model"
-    println("Wrote $DATABASE_FILE, version $version, ${file.size} bytes, $model. Push it to main to publish.")
+    data.latestApp?.let {
+        println("Older apps will offer ${it.versionName} (${it.versionCode}). Publish release v${it.versionName} first.")
+    }
+    println("Wrote $DATABASE_FILE, version $version \"${DatabaseNames.nameOf(version)}\", ${file.size} bytes, $model. Push it to main to publish.")
 }
 
 /** Trains on every export in training/. Null keeps the model that is already published. */

@@ -13,8 +13,10 @@ import android.text.format.DateUtils
 import android.widget.Button
 import android.widget.RadioGroup
 import android.widget.Switch
+import com.sloptractor.aifeed.logic.DatabaseNames
 import com.sloptractor.aifeed.logic.DiagnosticLogFormat
 import com.sloptractor.aifeed.logic.TargetApp
+import com.sloptractor.aifeed.update.DetectionDatabase
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -158,12 +160,14 @@ class LogsActivity : SubScreenActivity(R.layout.activity_logs, R.string.logs_hea
         val zone = ZoneId.systemDefault()
         val keywordStore = KeywordStore(this)
         val pill = PillSettingsStore(this)
+        val database = DetectionDatabase.current(this).version
         val from = if (exportFromMs == 0L) "start" else DiagnosticLogFormat.formatTime(exportFromMs, zone)
         return listOf(
             "SlopTractor ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE})",
             "Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
             "Language: ${Locale.getDefault().toLanguageTag()}",
             installedAppVersions(),
+            "Database: ${if (database == 0) "built-in" else "${DatabaseNames.nameOf(database)} ($database)"}",
             "Auto-skip: ${if (keywordStore.isAutoSkipEnabled()) "on" else "off"}",
             "Pill: ${pill.visibility}, ${pill.style}, paused=${pill.isPaused()}",
             "Keywords: ${keywordStore.getKeywords().joinToString(" | ")}",

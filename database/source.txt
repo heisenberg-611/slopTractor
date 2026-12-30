@@ -1,6 +1,10 @@
 // What detection looks for. Edit, then build and push the database (see CONTRIBUTING.md).
 // Each line is a key, a tab and a value. Labels and IDs must come from a real log.
 
+// The newest published app. Older apps offer the GitHub release tagged "v" + app_version_name.
+app_version_code	2
+app_version_name	0.2
+
 content_label	AI content
 content_label	AI: Content was made with AI
 profile_label	AI-generated profile

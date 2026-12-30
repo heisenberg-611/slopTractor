@@ -58,6 +58,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
     private var pendingPackageName: String? = null
     private var isSessionActive = false
     private var creatorRetries = 0
+    private var lastLoggedText: VideoText? = null
     // Only used on the screenReader thread.
     private var lastUnrecognisedIds: List<String>? = null
     private var lastAutoSkipTimeMs: Long = 0L
@@ -339,6 +340,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
             scheduleForegroundCheck()
         }
         if (update.isNewVideo) log { describeVideo(feed) }
+        logCaption(feed, update.isNewVideo)
         return update
     }
 
@@ -445,6 +447,17 @@ class AiFeedAccessibilityService : AccessibilityService() {
         val messages = lines()
         if (BuildConfig.DEBUG) messages.forEach { Log.d(LOG_TAG, it) }
         if (isRecording) diagnosticLog.append(messages)
+    }
+
+    /** The caption can load after the rest of the video, so it gets its own line once it is known. */
+    private fun logCaption(feed: ScreenRead.Feed, isNewVideo: Boolean) {
+        val text = feed.text
+        if (text == null) {
+            if (isNewVideo) log { listOf("[${feed.app.displayName}] Caption: not found") }
+        } else if (isNewVideo || text != lastLoggedText) {
+            log { listOf("[${feed.app.displayName}] Caption of @${text.handle} (${text.displayName}): ${text.caption}") }
+        }
+        lastLoggedText = text ?: lastLoggedText
     }
 
     private fun describeVideo(feed: ScreenRead.Feed): List<String> {

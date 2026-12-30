@@ -28,6 +28,8 @@ object DatabaseFile {
 
     private val TEXT_LENGTH = 3..100
     private val SCREEN_ID_REGEX = Regex("[a-z0-9_]{4,64}")
+    // Becomes part of the address of the release page, so nothing but a version number is allowed.
+    private val VERSION_NAME_REGEX = Regex("""\d{1,4}(\.\d{1,4}){1,3}""")
     private val SCREEN_ID_KEYS = mapOf(
         "instagram_screen_id" to TargetApp.INSTAGRAM,
         "youtube_screen_id" to TargetApp.YOUTUBE,
@@ -66,6 +68,10 @@ object DatabaseFile {
         fun line(key: String, value: Any) = append(key).append('\t').append(value).append('\n')
         line("format", FORMAT)
         line("version", data.version)
+        data.latestApp?.let {
+            line("app_version_code", it.versionCode)
+            line("app_version_name", it.versionName)
+        }
         data.contentLabels.forEach { line("content_label", it) }
         data.profileLabels.forEach { line("profile_label", it) }
         data.keywords.forEach { line("keyword", it) }
@@ -107,7 +113,15 @@ object DatabaseFile {
 
         val hasModel = values["model_features"]?.singleOrNull() == TextFeatures.VERSION.toString()
         val classifier = if (hasModel) parseClassifier(values) ?: return null else null
-        return DetectionData(version, contentLabels, profileLabels, keywords, screenIds, classifier)
+        val hasApp = "app_version_code" in values || "app_version_name" in values
+        val latestApp = if (hasApp) parseApp(values) ?: return null else null
+        return DetectionData(version, contentLabels, profileLabels, keywords, screenIds, classifier, latestApp)
+    }
+
+    private fun parseApp(values: Map<String, List<String>>): AppRelease? {
+        val code = values["app_version_code"]?.singleOrNull()?.toIntOrNull()?.takeIf { it > 0 } ?: return null
+        val name = values["app_version_name"]?.singleOrNull()?.takeIf { VERSION_NAME_REGEX.matches(it) } ?: return null
+        return AppRelease(code, name)
     }
 
     private fun parseClassifier(values: Map<String, List<String>>): CaptionClassifier? {

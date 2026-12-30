@@ -8,6 +8,7 @@ import android.text.format.DateUtils
 import android.widget.Button
 import android.widget.Switch
 import android.widget.TextView
+import com.sloptractor.aifeed.logic.DatabaseNames
 import com.sloptractor.aifeed.update.DetectionDatabase
 import com.sloptractor.aifeed.update.UpdateOutcome
 import com.sloptractor.aifeed.update.UpdateScheduler
@@ -73,7 +74,11 @@ class UpdatesActivity : SubScreenActivity(R.layout.activity_updates, R.string.up
     private fun showState() {
         val version = DetectionDatabase.current(this).version
         findViewById<TextView>(R.id.database_version).text =
-            if (version == 0) getString(R.string.updates_built_in) else getString(R.string.updates_version, version)
+            if (version == 0) {
+                getString(R.string.updates_built_in)
+            } else {
+                getString(R.string.updates_version, DatabaseNames.nameOf(version), version)
+            }
 
         val check = scheduler.lastCheck()
         findViewById<TextView>(R.id.last_check).text = if (check == null) {

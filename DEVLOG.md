@@ -2,6 +2,37 @@
 
 Newest first. The format is described in [CLAUDE.md](CLAUDE.md).
 
+## 2026-12-30 19:30 +0600: 0.3 prepared for release
+
+`versionName` 0.3, `versionCode` 3. Contains every "Unreleased" entry since 0.2. First version with the internet permission, used only to download the detection database.
+
+**Verified:** unit tests, lint without errors, signed release build. On one phone (CPH2719, Android 16) a build that differs only in its version number installed over 0.2, kept its settings, and showed the downloaded database as "Sirius".
+
+**Not verified:** learning, Not AI and the caption log on real Reels, the new-version card, Morphe YouTube, YouTube Shorts, Android 8 to 15, light mode and screen readers.
+
+## 2026-12-30 19:24 +0600: Database versions named after stars and constellations
+
+Unreleased.
+
+**Added**
+- Each database version has a name, starting with Sirius (1), Orion (2), Vega (3), Lyra (4). It follows from the version number, so the file format is unchanged. The Updates screen and the exported log show name and number, the main screen the name.
+
+**Verified:** unit tests, lint without errors, debug and release builds.
+
+**Not verified:** on a phone.
+
+## 2026-12-30 19:03 +0600: New app versions are offered, captions in the log
+
+Unreleased.
+
+**Added**
+- The signed database can name the newest app version. Older apps show a card on the main screen whose Download button opens that GitHub release in the browser. The app does not install anything itself: that would need another sensitive permission, and Android asks the user either way. Version 0.2 and older cannot be reached.
+- The diagnostic log has a line with the caption and creator that were recognised, also when the caption loads late, or "Caption: not found". On YouTube it is always "not found" for now; the full element list is still logged, and is what is needed to add Shorts.
+
+**Verified:** unit tests, lint without errors, debug and release builds. Correction to the previous entry: after the database was pushed to `main`, the phone downloaded it and showed "Database version 1", so the download, the signature check and the network security config work there.
+
+**Not verified:** the new card and the new log lines on a phone.
+
 ## 2026-12-30 18:59 +0600: First phone check of learning and updates
 
 Unreleased. CPH2719, Android 16, release build installed over 0.2.

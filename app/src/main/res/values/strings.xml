@@ -119,12 +119,18 @@
     <string name="learning_delete">Delete all examples</string>
     <string name="learning_delete_question">Delete all examples and everything learned from them?</string>
 
+    <!-- New app version -->
+    <string name="app_update_title">Version %1$s is available</string>
+    <string name="app_update_hint">You have %1$s. Download the APK from GitHub and open it. It installs over this version and keeps your settings.</string>
+    <string name="app_update_download">Download</string>
+    <string name="app_update_no_browser">No browser found. Look for SlopTractor releases on GitHub.</string>
+
     <!-- Updates -->
     <string name="updates_header">Detection updates</string>
     <string name="updates_automatic">Update automatically</string>
-    <string name="updates_automatic_hint">Once a day, downloads a list of AI labels, keywords and screen names from this project on GitHub. This is the only time SlopTractor uses the internet, and it sends nothing about you or what you watch. GitHub sees your IP address, as with any website.</string>
+    <string name="updates_automatic_hint">Once a day, downloads a list of AI labels, keywords, screen names and the newest app version number from this project on GitHub. New app versions are only offered, never installed by themselves. This is the only time SlopTractor uses the internet, and it sends nothing about you or what you watch. GitHub sees your IP address, as with any website.</string>
     <string name="updates_built_in">Built-in database</string>
-    <string name="updates_version">Database version %1$d</string>
+    <string name="updates_version">%1$s · database version %2$d</string>
     <string name="updates_never_checked">Not checked yet</string>
     <string name="updates_last_check">%1$s: %2$s</string>
     <string name="updates_updated">updated</string>

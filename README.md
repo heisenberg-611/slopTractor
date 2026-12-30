@@ -30,7 +30,7 @@ SlopTractor inspects visible accessibility metadata **only** while you are on **
 
 ## Privacy
 
-- **Nothing it reads leaves your device.** The internet is used for one thing: downloading the detection database (labels, keywords, screen IDs, and a shared caption model if there is one) from this repository once a day. You can turn that off under **Detection updates**.
+- **Nothing it reads leaves your device.** The internet is used for one thing: downloading the detection database (labels, keywords, screen IDs, the newest app version number, and a shared caption model if there is one) from this repository once a day. You can turn that off under **Detection updates**.
   - The request contains nothing about you. GitHub sees your IP address, as with any website.
   - Updates are accepted only with a valid signature, and cannot change settings such as auto-skip or which apps are read.
   - Android grants internet access to a whole app, so the limits are ours: only GitHub's file host is trusted for HTTPS, the download runs in a separate process, and a test fails the build if any other class uses the network.

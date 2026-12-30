@@ -22,6 +22,7 @@ class DatabaseFileTest {
             TextModel(-1.5f, FloatArray(TextFeatures.SIZE).also { it[5] = 2.25f; it[16383] = -0.5f }),
             threshold = 0.8f,
         ),
+        latestApp = AppRelease(3, "0.3"),
     )
     private val payload = DatabaseFile.encode(data)
 
@@ -64,9 +65,28 @@ class DatabaseFileTest {
             payload.replace("5:2.250", "5:NaN"),
             payload.replace("model_threshold\t0.8", "model_threshold\t0.1"),
             payload + "garbage\n",
+            payload.replace("app_version_name\t0.3", "app_version_name\t../../evil"),
+            payload.replace("app_version_name\t0.3\n", ""),
         )
         for (text in broken) assertNull(text.take(300), DatabaseFile.parse(text))
         assertNotNull("unknown keys are for newer versions", DatabaseFile.parse(payload + "new_key\tx\n"))
+    }
+
+    @Test
+    fun onlyANewerAppIsOffered() {
+        val opened = DatabaseFile.parse(payload)!!
+        assertEquals(AppRelease(3, "0.3"), opened.newerApp(installedVersionCode = 2))
+        assertNull(opened.newerApp(installedVersionCode = 3))
+        assertNull(opened.newerApp(installedVersionCode = 4))
+        assertNull(DetectionData.BUILT_IN.newerApp(installedVersionCode = 1))
+    }
+
+    @Test
+    fun everyVersionHasItsOwnName() {
+        assertEquals("Sirius", DatabaseNames.nameOf(1))
+        assertEquals("Orion", DatabaseNames.nameOf(2))
+        val names = (1..500).map { DatabaseNames.nameOf(it) }
+        assertEquals(names.size, names.toSet().size)
     }
 
     @Test

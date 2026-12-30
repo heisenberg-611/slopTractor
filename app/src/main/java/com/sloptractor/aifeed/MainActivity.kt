@@ -2,14 +2,19 @@ package com.sloptractor.aifeed
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
+import com.sloptractor.aifeed.logic.AppRelease
+import com.sloptractor.aifeed.logic.DatabaseNames
 import com.sloptractor.aifeed.logic.PillVisibility
 import com.sloptractor.aifeed.update.DetectionDatabase
 import com.sloptractor.aifeed.update.UpdateScheduler
@@ -33,9 +38,30 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        showAppUpdate()
         showServiceStatus()
         showMenu()
         UpdateScheduler(this).ensureScheduled()
+    }
+
+    private fun showAppUpdate() {
+        val release = DetectionDatabase.current(this).newerApp(BuildConfig.VERSION_CODE)
+        findViewById<View>(R.id.app_update).visibility = if (release == null) View.GONE else View.VISIBLE
+        if (release == null) return
+        findViewById<TextView>(R.id.app_update_title).text =
+            getString(R.string.app_update_title, release.versionName)
+        findViewById<TextView>(R.id.app_update_hint).text =
+            getString(R.string.app_update_hint, BuildConfig.VERSION_NAME)
+        findViewById<Button>(R.id.app_update_download).setOnClickListener { openReleasePage(release) }
+    }
+
+    /** The browser downloads and Android installs, so the app needs no permission to install others. */
+    private fun openReleasePage(release: AppRelease) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASE_PAGE_PREFIX + release.versionName)))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.app_update_no_browser, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun showMenu() {
@@ -65,7 +91,7 @@ class MainActivity : Activity() {
         showMenuRow(
             R.id.menu_updates,
             R.string.updates_header,
-            if (databaseVersion == 0) "" else "$databaseVersion",
+            if (databaseVersion == 0) "" else DatabaseNames.nameOf(databaseVersion),
             UpdatesActivity::class.java,
         )
         showMenuRow(
@@ -121,5 +147,9 @@ class MainActivity : Activity() {
             .split(':')
             .mapNotNull { ComponentName.unflattenFromString(it) }
             .any { it == expected }
+    }
+
+    companion object {
+        private const val RELEASE_PAGE_PREFIX = "https://github.com/heisenberg-611/slopTractor/releases/tag/v"
     }
 }

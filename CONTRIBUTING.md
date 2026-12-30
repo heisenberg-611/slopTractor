@@ -23,11 +23,19 @@ Apps check once a day and accept only files signed with `database-signing.key`. 
 
 1. Edit `database/source.txt`.
 2. Optional: put exported examples (`*.tsv`) in `training/`. The tool trains a shared caption model on them and leaves it out if it is not reliable enough. The published file then contains numbers derived from those captions, not the captions.
-3. Build it. The version goes up by itself:
+3. Build it. The version goes up by itself, and its name (a star or constellation) follows from the number:
    ```bash
    ./gradlew -q :database-tool:run --args="build"
    ```
 4. Commit `database/` and push it to `main`. That publishes it.
+
+## Publishing an App Update (maintainer)
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and build the signed release APK.
+2. Publish a GitHub release with the APK attached. Its tag must be `v` + `versionName`, for example `v0.3`.
+3. Only then set `app_version_code` and `app_version_name` in `database/source.txt` to the same values, and publish the database as above.
+
+Apps with a lower `versionCode` then show a card with a Download button on their main screen, usually within a day. Version 0.2 and older do not check for updates.
 
 ## Development Workflow
 

@@ -22,6 +22,7 @@ Android accessibility service that flags AI-labelled Instagram Reels and YouTube
 - `PillContent`: how the pill looks. The overlay and the settings preview both use it, so change it only there. Set every visual property explicitly: services and activities have different default themes.
 - Settings: the main screen holds only status, switches and links. Anything that can grow into a list gets its own `SubScreenActivity`.
 - `update/`: download, signature check and storage of the database. Everything downloaded is untrusted until `DatabaseFile.open` accepts it.
+- New app versions are only offered: the browser downloads and Android installs. Do not add `REQUEST_INSTALL_PACKAGES`.
 - `LearningStore`: stored captions and training. The model itself is in `logic/` (`TextFeatures`, `TextModel`, `ModelTrainer`); raise `TextFeatures.VERSION` if the features change.
 - `database-tool/`: runs on the maintainer's computer and compiles `logic/` from the app.
 - `*Store`: one class per `SharedPreferences` file, with private key constants. Never rename a key without migrating it.
