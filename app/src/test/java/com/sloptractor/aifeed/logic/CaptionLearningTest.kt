@@ -144,17 +144,17 @@ class CaptionLearningTest {
     @Test
     fun strongerVerdictsWinAndReportsCleanUpWatchedVideos() {
         val book = ExampleBook(maxPerSide = 2)
-        val a = video("a", "one")
+        val a = video("a", "caption number one")
         assertTrue(book.add(LearningExample(ExampleSource.WATCHED, a)))
         assertTrue(book.add(LearningExample(ExampleSource.NOT_AI, a)))
         assertFalse(book.add(LearningExample(ExampleSource.WATCHED, a)))
 
-        book.add(LearningExample(ExampleSource.WATCHED, video("b", "one")))
-        book.add(LearningExample(ExampleSource.REPORTED, video("b", "two")))
+        book.add(LearningExample(ExampleSource.WATCHED, video("b", "caption number one")))
+        book.add(LearningExample(ExampleSource.REPORTED, video("b", "caption number two")))
         assertEquals(1, book.aiCount)
         assertEquals("watched video of the reported creator is gone", 1, book.otherCount)
 
-        repeat(5) { book.add(LearningExample(ExampleSource.WATCHED, video("c$it", "x"))) }
+        repeat(5) { book.add(LearningExample(ExampleSource.WATCHED, video("c$it", "some other caption"))) }
         assertEquals(2, book.otherCount)
         assertTrue("the user's verdict is kept", book.all.any { it.source == ExampleSource.NOT_AI })
     }
@@ -162,9 +162,9 @@ class CaptionLearningTest {
     @Test
     fun notAiWithdrawsEarlierReportsOfThatCreator() {
         val book = ExampleBook()
-        book.add(LearningExample(ExampleSource.REPORTED, video("a", "one")))
-        book.add(LearningExample(ExampleSource.REPORTED, video("b", "one")))
-        book.add(LearningExample(ExampleSource.NOT_AI, video("a", "two")))
+        book.add(LearningExample(ExampleSource.REPORTED, video("a", "caption number one")))
+        book.add(LearningExample(ExampleSource.REPORTED, video("b", "caption number one")))
+        book.add(LearningExample(ExampleSource.NOT_AI, video("a", "caption number two")))
         assertEquals(1, book.aiCount)
         assertEquals(1, book.otherCount)
     }

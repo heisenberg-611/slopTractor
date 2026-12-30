@@ -17,25 +17,9 @@ Coding rules are in [CLAUDE.md](CLAUDE.md); they apply to people and AI assistan
 - **Screen-detection updates**: If an Instagram or YouTube update renames internal Reels/Shorts view IDs, update `FeedScreenDetector.kt` and `database/source.txt`, and add a unit test.
 - **False-positive fixes**: If platform UI chrome (like `"Translate with AI"`) triggers a false match, add a regression test in `RuleMatchingAndBlocklistTest.kt`.
 
-## Publishing a Database Update (maintainer)
+## Publishing Updates
 
-Apps check once a day and accept only files signed with `database-signing.key`. That file is git-ignored: **keep a backup, and never share it.** Without it, installed apps cannot be updated this way again; anyone who has it can change what they detect.
-
-1. Edit `database/source.txt`.
-2. Optional: put exported examples (`*.tsv`) in `training/`. The tool trains a shared caption model on them and leaves it out if it is not reliable enough. The published file then contains numbers derived from those captions, not the captions.
-3. Build it. The version goes up by itself, and its name (a star or constellation) follows from the number:
-   ```bash
-   ./gradlew -q :database-tool:run --args="build"
-   ```
-4. Commit `database/` and push it to `main`. That publishes it.
-
-## Publishing an App Update (maintainer)
-
-1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and build the signed release APK.
-2. Publish a GitHub release with the APK attached. Its tag must be `v` + `versionName`, for example `v0.3`.
-3. Only then set `app_version_code` and `app_version_name` in `database/source.txt` to the same values, and publish the database as above.
-
-Apps with a lower `versionCode` then show a card with a Download button on their main screen, usually within a day. Version 0.2 and older do not check for updates.
+Database updates, app releases and signing keys are covered in [docs/MAINTAINING.md](docs/MAINTAINING.md).
 
 ## Development Workflow
 
