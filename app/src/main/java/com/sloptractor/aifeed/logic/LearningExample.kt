@@ -17,6 +17,9 @@ enum class ExampleSource(val isAi: Boolean, val weight: Float, val strength: Int
 
 data class LearningExample(val source: ExampleSource, val video: VideoText) {
 
+    /** Whether the caption is long enough to learn from. */
+    fun isUsable(): Boolean = TextFeatures.extract(video) != null
+
     /** One line, fields separated by tabs. */
     fun encode(): String =
         listOf(source.name, video.app.name, video.handle, video.displayName, video.caption)
@@ -63,8 +66,8 @@ class ExampleBook(private val maxPerSide: Int = MAX_PER_SIDE) {
     private val examples = LinkedHashMap<Pair<String, String>, LearningExample>()
 
     val all: Collection<LearningExample> get() = examples.values
-    val aiCount: Int get() = examples.values.count { it.source.isAi }
-    val otherCount: Int get() = examples.size - aiCount
+    val aiCount: Int get() = examples.values.count { it.source.isAi && it.isUsable() }
+    val otherCount: Int get() = examples.values.count { !it.source.isAi && it.isUsable() }
 
     /** Returns false if nothing changed. */
     fun add(example: LearningExample): Boolean {

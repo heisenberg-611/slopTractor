@@ -1,4 +1,4 @@
-// What detection looks for. Edit, then build and push the database (see CONTRIBUTING.md).
+// What detection looks for. Edit, then build and push the database (see docs/MAINTAINING.md).
 // Each line is a key, a tab and a value. Labels and IDs must come from a real log.
 
 // The newest published app. Older apps offer the GitHub release tagged "v" + app_version_name.

@@ -27,8 +27,9 @@ private val APP_KEY_FILE = File("app/src/main/java/com/sloptractor/aifeed/update
 fun main(args: Array<String>) {
     when (args.singleOrNull()) {
         "keygen" -> generateKey()
-        "build" -> buildDatabase()
-        else -> fail("Usage: ./gradlew -q :database-tool:run --args=\"keygen|build\"")
+        "build" -> buildDatabase(withModel = true)
+        "build-without-model" -> buildDatabase(withModel = false)
+        else -> fail("Usage: ./gradlew -q :database-tool:run --args=\"keygen|build|build-without-model\"")
     }
 }
 
@@ -44,7 +45,8 @@ private fun generateKey() {
     println(Base64.getEncoder().encodeToString(pair.public.encoded))
 }
 
-private fun buildDatabase() {
+/** Without [withModel], the shared caption model is withdrawn from every app. */
+private fun buildDatabase(withModel: Boolean) {
     if (!KEY_FILE.exists()) fail("$KEY_FILE is missing. Restore it from your backup.")
     val publicKey = appPublicKey()
     val published = if (DATABASE_FILE.exists()) {
@@ -63,7 +65,7 @@ private fun buildDatabase() {
         profileLabels = source.profileLabels,
         keywords = source.keywords,
         screenIds = source.screenIds,
-        classifier = trainShared() ?: published?.classifier,
+        classifier = if (withModel) trainShared() ?: published?.classifier else null,
         latestApp = source.latestApp,
     )
     val privateKey = KeyFactory.getInstance("EC")

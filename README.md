@@ -19,7 +19,7 @@ SlopTractor inspects visible accessibility metadata **only** while you are on **
    - YouTube Shorts: `"AI: Content was made with AI"` → **`Labelled AI`**
 2. **User keywords & hashtags** (editable in-app, case-insensitive, must start at a word boundary, matched in visible captions/titles) → **`Possibly AI`**
 3. **Local creator blocklist**: tap **Report & skip** on any Reel or Short to save that creator's handle locally and move to the next video. Their future videos are flagged. Remove a creator any time in the app.
-4. **Caption model** (Instagram only for now) → **`Possibly AI`**: a 64 KB model that learns on your phone what AI videos are described like. Turn on **Learning → Learn from captions**; it then learns from videos you report, mark **Not AI**, or watch for 3 seconds or more, and from Instagram's own AI labels. It stays silent until it passes a test on creators it has not seen: at most 2% of other videos wrongly flagged. It never triggers auto-skip.
+4. **Caption model** → **`Possibly AI`**: a 64 KB model that learns on your phone what AI videos are described like. Turn on **Learning → Learn from captions**; it then learns from videos you report, mark **Not AI**, or watch for 3 seconds or more, and from the platforms' own AI labels. It stays silent until it passes a test on creators it has not seen: at most 2% of other videos wrongly flagged. It never triggers auto-skip.
 
 ### Overlay & Controls
 - **Pill settings**: choose size, colour and opacity with a live preview, and show the pill on every video, only when AI is found, or never. Drag it like a chat head: it glides to the nearest side, and dropping it on the ✕ hides it for 10 minutes. Detection and auto-skip keep working while it is hidden.
@@ -107,6 +107,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Watch debug logs while scrolling Reels or Shorts
 adb logcat -c && adb logcat -v time -s AIFEED:D
 ```
+
+Publishing updates and maintaining the app: [docs/MAINTAINING.md](docs/MAINTAINING.md).
 
 ## License
 

@@ -2,6 +2,31 @@
 
 Newest first. The format is described in [CLAUDE.md](CLAUDE.md).
 
+## 2026-12-30 20:10 +0600: Maintainer guide
+
+Unreleased.
+
+**Added**
+- `docs/MAINTAINING.md`: database updates, app releases, keys, and upgrading the code.
+- `database-tool` command `build-without-model`. A plain `build` keeps the published caption model, so a bad one could not be withdrawn.
+
+**Verified:** creating a key, replacing it, building with a model, keeping it, withdrawing it, and a rejected entry were run in a scratch copy with a throwaway key.
+
+## 2026-12-30 20:03 +0600: Shorts titles
+
+Unreleased.
+
+**Added**
+- Titles of YouTube Shorts are recognised, so learning, guesses and the caption line in the log work there too. Between the channel and the Like button, the title is the first text that is repeated in its node's description without following a node with only a description; the latter are labels of buttons. Source: an in-app log of 58 Shorts from Morphe 21.35.448, English (en-BD).
+
+**Fixed**
+- On Reels without a visible caption, the "See more" button was taken for the caption (12 of 121 Reels in the same log, Instagram 460.0.0.45.74).
+- The Learning screen counted captions that are too short to learn from.
+
+**Verified:** the new code run over the whole log gives the right title for all 58 Shorts, 54 of them long enough to learn from. The creator was found on all 58. Unit tests, lint without errors, debug and release builds.
+
+**Not verified:** the official YouTube app, other languages, and the new build in Shorts on a phone.
+
 ## 2026-12-30 19:53 +0600: Shrinking pill no longer jumps at the end
 
 Unreleased. Reported by testing on a phone.
