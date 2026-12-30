@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tinted by PillContent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M6,3 C6.55,3 7,3.45 7,4 L7,4.4 C8.9,3.6 10.7,3.9 12.5,4.7 C14.3,5.5 16,5.6 17.7,4.9 C18.35,4.6 19,5.05 19,5.75 L19,13.2 C19,13.65 18.75,14 18.35,14.2 C16.2,15.2 14,15 11.9,14.1 C10.2,13.4 8.6,13.3 7,14 L7,20 C7,20.55 6.55,21 6,21 C5.45,21 5,20.55 5,20 L5,4 C5,3.45 5.45,3 6,3 Z" />
+</vector>

@@ -79,6 +79,12 @@ class ExampleBook(private val maxPerSide: Int = MAX_PER_SIDE) {
                 it.source == ExampleSource.WATCHED && it.video.handle == example.video.handle
             }
         }
+        // The user changed their mind about this creator.
+        if (example.source == ExampleSource.NOT_AI) {
+            examples.values.removeAll {
+                it.source == ExampleSource.REPORTED && it.video.handle == example.video.handle
+            }
+        }
         examples[key] = example
 
         val side = examples.values.filter { it.source.isAi == example.source.isAi }

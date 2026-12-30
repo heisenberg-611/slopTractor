@@ -24,6 +24,10 @@ class PillContainer(context: Context) : FrameLayout(context) {
     /** Set once the pill's window exists. */
     var drag: PillDrag? = null
 
+    /** While the pill changes its form, a touch could hit a button that was not there a moment ago. */
+    var ignoresTouches = false
+    private var isIgnoringGesture = false
+
     /** True from finger down to finger up, including before the movement counts as a drag. */
     var isTouched = false
         private set
@@ -47,6 +51,8 @@ class PillContainer(context: Context) : FrameLayout(context) {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) isIgnoringGesture = ignoresTouches
+        if (isIgnoringGesture) return true
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 isTouched = true

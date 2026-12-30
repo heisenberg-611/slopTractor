@@ -59,6 +59,18 @@ object PillPhysics {
         return if (landing < (min + max) / 2f) min else max
     }
 
+    /**
+     * The side for a pill whose centre was last at [savedCenter]. The pill rests against a side, so
+     * only the side is taken from the saved centre: the wide pill's centre is near the middle of
+     * the screen, where the small one must not end up.
+     */
+    fun savedSide(savedCenter: Int, screenWidth: Int, min: Int, max: Int): Int =
+        if (savedCenter < screenWidth / 2) min else max
+
+    /** The centre to save. A pill as wide as the screen has no side and keeps the [previous] one. */
+    fun centerToSave(position: Int, pillWidth: Int, min: Int, max: Int, previous: Int): Int =
+        if (min == max) previous else position + pillWidth / 2
+
     /** Where a flick ends along the side, kept between [min] and [max]. */
     fun restingHeight(position: Float, velocity: Float, min: Int, max: Int): Int =
         (position + velocity * FLING_SECONDS).toInt().coerceIn(min, max)

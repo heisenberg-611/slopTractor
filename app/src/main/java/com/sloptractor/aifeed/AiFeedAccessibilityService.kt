@@ -257,7 +257,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
                     }
                 } else {
                     log { listOf("[${app.displayName}] Flagged (${match.ruleKey})") }
-                    showBannerForMatch(update.videoId, match, feed.text)
+                    showBannerForMatch(update.videoId, match, feed)
                     shownMatchOnThisScan = true
                 }
             }
@@ -272,7 +272,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
             if (creatorHandle != null) {
                 overlayController.showReportOnly { onReportCurrentCreator() }
             } else if (update.isNewVideo) {
-                overlayController.dismissAll()
+                overlayController.dismissUntilCreatorIsKnown()
             }
         }
     }
@@ -358,7 +358,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
         log { listOf("Learning example: ${example.source}") }
     }
 
-    private fun showBannerForMatch(videoId: String, match: MatchResult, text: VideoText?) {
+    private fun showBannerForMatch(videoId: String, match: MatchResult, feed: ScreenRead.Feed) {
         sessionTracker.markOverlayShownOrDismissed(videoId)
         overlayController.showMatch(
             title = match.overlayTitle,
@@ -372,10 +372,20 @@ class AiFeedAccessibilityService : AccessibilityService() {
             onKeep = {
                 log { listOf("Keep tapped (${match.ruleKey})") }
                 ruleStatsStore.recordKeep(match.ruleKey)
-                if (!match.ruleType.isPlatformLabel) record(exampleCollector.onVerdict(text, isAi = false))
+                if (!match.ruleType.isPlatformLabel) onNotAi(match, feed)
             },
             onReportClick = { onReportCurrentCreator() },
         )
+    }
+
+    /** Uses the [feed] that was flagged, not a new one: the verdict is about what the pill showed. */
+    private fun onNotAi(match: MatchResult, feed: ScreenRead.Feed) {
+        record(exampleCollector.onVerdict(feed.text, isAi = false))
+        if (match.ruleType != RuleType.BLOCKED_CREATOR) return
+        val handle = (feed.creator as? CreatorLookup.Found)?.handle ?: return
+        creatorBlocklistStore.remove(BlockedCreator(feed.app, handle))
+        log { listOf("[${feed.app.displayName}] No longer reported: @$handle") }
+        Toast.makeText(this, getString(R.string.report_withdrawn, handle), Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -481,7 +491,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
     /**
      * Swipes up once, after the user taps Skip or Report, or when opt-in auto-skip matches.
      *
-     * The overlay is removed first: the pill can sit where the swipe starts, and would then be
+     * The touchable pill is removed first: it can sit where the swipe starts, and would then be
      * dragged instead of the feed. The scan scheduled for after the swipe brings it back.
      */
     private fun swipeToNextVideo(onCompleted: () -> Unit = {}) {
@@ -489,7 +499,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
         // Running reads describe the video being left; a second Report tap must not swipe twice.
         discardRunningReads()
         scheduleForegroundCheck()
-        overlayController.dismissAll()
+        overlayController.leaveForSwipe()
 
         val swipe = Runnable {
             pendingSwipe = null

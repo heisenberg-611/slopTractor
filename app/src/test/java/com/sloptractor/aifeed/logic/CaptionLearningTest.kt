@@ -160,6 +160,16 @@ class CaptionLearningTest {
     }
 
     @Test
+    fun notAiWithdrawsEarlierReportsOfThatCreator() {
+        val book = ExampleBook()
+        book.add(LearningExample(ExampleSource.REPORTED, video("a", "one")))
+        book.add(LearningExample(ExampleSource.REPORTED, video("b", "one")))
+        book.add(LearningExample(ExampleSource.NOT_AI, video("a", "two")))
+        assertEquals(1, book.aiCount)
+        assertEquals(1, book.otherCount)
+    }
+
+    @Test
     fun examplesSurviveStorage() {
         val example = LearningExample(ExampleSource.REPORTED, video("a.b", "line\none\ttab \\n back\\slash 🤖"))
         assertFalse(example.encode().contains('\n'))

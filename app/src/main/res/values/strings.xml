@@ -9,8 +9,8 @@
     <string name="pill_keep">Keep</string>
     <string name="pill_not_ai">Not AI</string>
     <string name="pill_report">Report &amp; skip</string>
-    <string name="pill_rule">\u0020· %1$s</string>
     <string name="report_saved">Reported @%1$s as AI</string>
+    <string name="report_withdrawn">\u0040%1$s is no longer reported as AI</string>
     <string name="report_creator_unclear">Could not tell who made this video, so nobody was reported. Try again.</string>
 
     <string name="pill_hide_action">Hide for 10 minutes</string>

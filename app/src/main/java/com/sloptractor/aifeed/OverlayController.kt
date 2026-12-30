@@ -1,5 +1,8 @@
 package com.sloptractor.aifeed
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.Point
@@ -12,8 +15,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.animation.PathInterpolator
+import android.widget.LinearLayout
 import android.widget.Toast
 import android.window.SurfaceSyncGroup
+import com.sloptractor.aifeed.logic.PillPhysics
 import kotlin.math.roundToInt
 
 /**
@@ -31,7 +37,22 @@ class OverlayController(
 
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var pillView: PillContainer? = null
+    private var pillParams: WindowManager.LayoutParams? = null
     private var dragLayer: PillDragLayer? = null
+
+    /** What the pill on screen shows; null for the small one. */
+    private var shownMatch: PillContent.Match? = null
+
+    /** Where the picture left by [leaveForSwipe] is, while there is no touchable pill. */
+    private var picturePlace: Rect? = null
+
+    private var morphAnimator: ValueAnimator? = null
+
+    /** Jumps to the end of a running change of form. Null when none is running. */
+    private var completeMorph: (() -> Unit)? = null
+
+    // Raised to make the waiting steps of a cancelled change of form do nothing.
+    private var morphGeneration = 0
 
     private var currentMatch: MatchOverlayState? = null
     private var reportCallback: (() -> Unit)? = null
@@ -55,6 +76,9 @@ class OverlayController(
 
     /** Whether the pill is being touched or gliding. Reading the screen then would make it stutter. */
     val isBusy: Boolean
+        get() = isMoving || completeMorph != null
+
+    private val isMoving: Boolean
         get() = pillView?.isTouched == true || pillView?.drag?.isAnimating == true
 
     /**
@@ -105,10 +129,54 @@ class OverlayController(
         }
     }
 
+    /** The new video's creator is not known yet. The picture left by [leaveForSwipe] may stay. */
+    fun dismissUntilCreatorIsKnown() {
+        if (picturePlace == null) dismissAll()
+    }
+
     fun dismissAll() {
         currentMatch = null
         reportCallback = null
         removeCurrentView()
+    }
+
+    /**
+     * Clears the way for a swipe: nothing touchable is left when this returns. A picture of the
+     * small pill stays until the next video's pill takes over, so that it does not blink.
+     */
+    fun leaveForSwipe() {
+        completeMorph?.invoke()
+        currentMatch = null
+        reportCallback = null
+        val layer = dragLayer
+        val from = currentPlace()
+        if (layer == null || from == null || !isPillAllowed()) {
+            removeCurrentView()
+            return
+        }
+
+        val content = PillContent(context, settings.style)
+        val to = placeFor(content, match = null)
+        layer.morph.setContent(content, from = shownMatch, to = null)
+        layer.morph.setPlaces(from, to)
+        val isShrinking = shownMatch != null
+        layer.morph.progress = if (isShrinking) 0f else 1f
+        layer.prepare()
+        layer.setPillVisible(false)
+        layer.setMorphVisible(true)
+        removePill()
+        shownMatch = null
+        picturePlace = to
+        if (isShrinking) {
+            completeMorph = {
+                morphAnimator?.cancel()
+                layer.morph.progress = 1f
+                completeMorph = null
+            }
+            animateMorph(layer, SHRINK_DURATION_MS) { completeMorph = null }
+        }
+        // In case no pill follows, for example because the creator is not recognised.
+        layer.postDelayed({ if (picturePlace === to) removeCurrentView() }, PICTURE_TIMEOUT_MS)
     }
 
     private fun isPillAllowed(): Boolean =
@@ -121,43 +189,187 @@ class OverlayController(
     }
 
     private fun renderPill() {
+        completeMorph?.invoke()
         if (!isPillAllowed()) {
             removeCurrentView()
             return
         }
 
-        val match = currentMatch
-        val pillMatch = match?.let { PillContent.Match(it.title, it.matchedRule, it.isGuess) }
+        val state = currentMatch
+        val match = state?.let { PillContent.Match(it.title, it.matchedRule, it.isGuess) }
         val content = PillContent(context, settings.style)
-        val root = PillContainer(context)
-        content.fill(
-            root = root.content,
-            match = pillMatch,
-            actions = PillContent.Actions(
-                onSkip = {
-                    dismissMatch()
-                    match?.onSkip?.invoke()
-                },
-                onKeep = {
-                    dismissMatch()
-                    match?.onKeep?.invoke()
-                },
-                onReport = { reportCallback?.invoke() },
-                onHide = ::pause,
-            ),
+        val actions = PillContent.Actions(
+            // The service moves on to the next video, see [leaveForSwipe].
+            onSkip = { state?.onSkip?.invoke() },
+            onKeep = {
+                dismissMatch()
+                state?.onKeep?.invoke()
+            },
+            onReport = { reportCallback?.invoke() },
+            onHide = ::pause,
         )
-        val layer = PillDragLayer(context, dismissTargetSize = dp(DISMISS_TARGET_SIZE_DP))
-        content.fill(layer.pill, pillMatch, PillContent.Actions())
+        val from = currentPlace()
+        val to = placeFor(content, match)
+        val layer = dragLayer ?: addLayer()
+        val existing = pillView
+        val root = existing ?: PillContainer(context)
+        val fill = {
+            content.fill(root.content, match, actions)
+            content.fill(layer.pill, match, PillContent.Actions())
+        }
+
+        if (from != null) {
+            layer.morph.setContent(content, from = shownMatch, to = match)
+            layer.morph.setPlaces(from, to)
+            layer.morph.progress = 0f
+        }
+        val isFormChanging = shownMatch != null || match != null
+        shownMatch = match
+        picturePlace = null
+        if (existing != null && (from == null || dragLayer == null)) {
+            // Nothing to animate from, or no window to do it in.
+            fill()
+            moveWindow(existing, pillParams ?: return, to.left, to.top)
+            return
+        }
+        if (existing != null) {
+            changeForm(root, layer, isPictureShown = false) {
+                fill()
+                pillParams?.let { moveWindow(root, it, to.left, to.top) }
+            }
+            return
+        }
+
+        fill()
         root.mirror = layer.pill
+        addPill(root, layer, to)
+        if (from == null) {
+            appear(root.content, content.opacity)
+        } else {
+            root.content.visibility = View.INVISIBLE
+            if (!isFormChanging) layer.morph.setPlaces(to, to)
+            changeForm(root, layer, isPictureShown = true, isAnimated = isFormChanging) {}
+        }
+    }
 
+    /**
+     * Lets the picture in [layer] grow or shrink while the real pill is invisible, then swaps back.
+     * [applyNewForm] changes the real pill, which is one resize instead of one per frame.
+     */
+    private fun changeForm(
+        root: PillContainer,
+        layer: PillDragLayer,
+        isPictureShown: Boolean,
+        isAnimated: Boolean = true,
+        applyNewForm: () -> Unit,
+    ) {
+        val generation = ++morphGeneration
+        var isApplied = false
+        val finish = {
+            if (!isApplied) applyNewForm()
+            isApplied = true
+            completeMorph = null
+            root.ignoresTouches = false
+            inSameFrame(root, layer) {
+                root.content.visibility = View.VISIBLE
+                layer.setMorphVisible(false)
+            }
+            layer.hideAfter(LAYER_HIDE_DELAY_MS)
+        }
+        completeMorph = {
+            morphGeneration++
+            morphAnimator?.cancel()
+            finish()
+        }
+        root.ignoresTouches = true
+        layer.prepare()
+
+        // The layer's window needs a moment to appear before it can take over.
+        afterFrames(layer, HAND_OVER_FRAMES, generation) {
+            if (!isPictureShown) {
+                inSameFrame(root, layer) {
+                    layer.setMorphVisible(true)
+                    root.content.visibility = View.INVISIBLE
+                }
+            }
+            afterFrames(layer, 1, generation) {
+                applyNewForm()
+                isApplied = true
+                if (isAnimated) {
+                    val isGrowing = shownMatch != null
+                    animateMorph(layer, if (isGrowing) GROW_DURATION_MS else SHRINK_DURATION_MS, finish)
+                } else {
+                    finish()
+                }
+            }
+        }
+    }
+
+    private fun afterFrames(view: View, frames: Int, generation: Int, action: () -> Unit) {
+        view.postOnAnimation {
+            when {
+                generation != morphGeneration -> Unit
+                frames > 1 -> afterFrames(view, frames - 1, generation, action)
+                else -> action()
+            }
+        }
+    }
+
+    private fun animateMorph(layer: PillDragLayer, durationMs: Long, onEnd: () -> Unit) {
+        val generation = morphGeneration
+        morphAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = durationMs
+            interpolator = MORPH_INTERPOLATOR
+            addUpdateListener { layer.morph.progress = it.animatedValue as Float }
+            addListener(object : AnimatorListenerAdapter() {
+                private var isCancelled = false
+
+                override fun onAnimationCancel(animation: Animator) {
+                    isCancelled = true
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (!isCancelled && generation == morphGeneration) onEnd()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun appear(view: View, opacity: Float) {
+        view.alpha = 0f
+        view.scaleX = APPEAR_SCALE
+        view.scaleY = APPEAR_SCALE
+        view.animate().alpha(opacity).scaleX(1f).scaleY(1f).setDuration(APPEAR_DURATION_MS).start()
+    }
+
+    /** Where the pill, or the picture of it, is on the display. */
+    private fun currentPlace(): Rect? {
+        val root = pillView ?: return picturePlace
+        val params = pillParams ?: return null
+        if (root.width == 0 || root.height == 0) return null
+        return Rect(params.x, params.y, params.x + root.width, params.y + root.height)
+    }
+
+    private fun placeFor(content: PillContent, match: PillContent.Match?): Rect {
+        val sample = LinearLayout(context)
+        content.fillWithoutBackground(sample, match)
         val bounds = computeSafeBounds()
-        val measured = measurePill(root, bounds)
-        val (initialX, initialY) = computeClampedTopLeft(
-            pillWidth = measured.first,
-            pillHeight = measured.second,
-            bounds = bounds,
-        )
+        val (width, height) = measurePill(sample, bounds)
+        val (x, y) = computeClampedTopLeft(width, height, bounds)
+        return Rect(x, y, x + width, y + height)
+    }
 
+    private fun addLayer(): PillDragLayer {
+        val layer = PillDragLayer(context, dismissTargetSize = dp(DISMISS_TARGET_SIZE_DP))
+        runCatching {
+            windowManager.addView(layer, dragLayerParams())
+            dragLayer = layer
+        }
+        return layer
+    }
+
+    private fun addPill(root: PillContainer, layer: PillDragLayer, place: Rect) {
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -170,32 +382,26 @@ class OverlayController(
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = initialX
-            y = initialY
+            x = place.left
+            y = place.top
             coverWholeDisplay()
             // Otherwise the system slides the window to its new place after the pill has landed.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 setCanPlayMoveAnimation(false)
             }
         }
-
         root.drag = PillDrag(PillDragHost(root, layer, params))
 
         // Re-clamp once laid out with exact final dimensions.
         root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            if (v.width <= 0 || v.height <= 0 || isBusy) return@addOnLayoutChangeListener
+            if (v.width <= 0 || v.height <= 0 || isMoving) return@addOnLayoutChangeListener
             val area = allowedTopLeft(v.width, v.height, computeSafeBounds())
             moveWindow(root, params, params.x.coerceIn(area.left, area.right), params.y.coerceIn(area.top, area.bottom))
-        }
-
-        removeCurrentView()
-        runCatching {
-            windowManager.addView(layer, dragLayerParams())
-            dragLayer = layer
         }
         runCatching {
             windowManager.addView(root, params)
             pillView = root
+            pillParams = params
         }
     }
 
@@ -215,11 +421,21 @@ class OverlayController(
     )
 
     private fun removeCurrentView() {
+        morphGeneration++
+        morphAnimator?.cancel()
+        completeMorph = null
+        shownMatch = null
+        picturePlace = null
         dragLayer?.let { runCatching { windowManager.removeViewImmediate(it) } }
         dragLayer = null
+        removePill()
+    }
+
+    private fun removePill() {
         val view = pillView ?: return
         view.drag?.stop()
         pillView = null
+        pillParams = null
         runCatching {
             windowManager.removeViewImmediate(view)
         }
@@ -335,7 +551,16 @@ class OverlayController(
         }
 
         override fun onRestingPlaceChosen(x: Int, y: Int) {
-            positionStore.save(centerX = x + root.width / 2, centerY = y + root.height / 2)
+            val bounds = computeSafeBounds()
+            val area = allowedTopLeft(root.width, root.height, bounds)
+            val centerX = PillPhysics.centerToSave(
+                position = x,
+                pillWidth = root.width,
+                min = area.left,
+                max = area.right,
+                previous = positionStore.load()?.centerX ?: bounds.screenWidth,
+            )
+            positionStore.save(centerX = centerX, centerY = y + root.height / 2)
             // Move the invisible touchable window right away, so it is in place when the pill lands.
             moveWindow(root, params, x, y)
         }
@@ -369,7 +594,7 @@ class OverlayController(
 
         val saved = positionStore.load()
         if (saved != null) {
-            val x = (saved.centerX - pillWidth / 2).coerceIn(area.left, area.right)
+            val x = PillPhysics.savedSide(saved.centerX, bounds.screenWidth, area.left, area.right)
             val y = (saved.centerY - pillHeight / 2).coerceIn(area.top, area.bottom)
             return x to y
         }
@@ -428,6 +653,15 @@ class OverlayController(
 
         // Long enough for the hand-over frame to be shown before the layer's window goes away.
         private const val LAYER_HIDE_DELAY_MS = 100L
+        private const val HAND_OVER_FRAMES = 2
+        private const val GROW_DURATION_MS = 300L
+        private const val SHRINK_DURATION_MS = 240L
+        private const val APPEAR_DURATION_MS = 160L
+        private const val APPEAR_SCALE = 0.85f
+        private const val PICTURE_TIMEOUT_MS = 2500L
+
+        // Starts fast and settles gently.
+        private val MORPH_INTERPOLATOR = PathInterpolator(0.2f, 0f, 0f, 1f)
         private const val DISMISS_TARGET_SIZE_DP = 96
         private const val DISMISS_TARGET_BOTTOM_DP = 88
         private const val EDGE_MARGIN_DP = 4

@@ -55,4 +55,20 @@ class PillPhysicsTest {
         assertEquals(700, PillPhysics.restingHeight(position = 400f, velocity = 2000f, min = 100, max = 2000))
         assertEquals(100, PillPhysics.restingHeight(position = 400f, velocity = -9000f, min = 100, max = 2000))
     }
+
+    @Test
+    fun smallPillReturnsToTheSideAfterTheWideOneWasDragged() {
+        val screen = 1080
+        val smallMax = 1080 - 12 - 400
+        val wideMax = 1080 - 12 - 900
+        for ((widePosition, smallExpected) in listOf(wideMax to smallMax, 12 to 12)) {
+            val center = PillPhysics.centerToSave(widePosition, 900, 12, wideMax, previous = 0)
+            assertEquals(smallExpected, PillPhysics.savedSide(center, screen, 12, smallMax))
+        }
+    }
+
+    @Test
+    fun pillAsWideAsTheScreenKeepsTheEarlierSide() {
+        assertEquals(868, PillPhysics.centerToSave(12, 1056, 12, 12, previous = 868))
+    }
 }

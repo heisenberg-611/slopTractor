@@ -18,7 +18,7 @@ Android accessibility service that flags AI-labelled Instagram Reels and YouTube
 - `AiFeedAccessibilityService`: Android wiring only. Move any decision that can be tested into `logic/`.
 - `OverlayController`: the only class that touches `WindowManager`. It also decides whether the pill may show.
 - `PillDrag` and `PillContainer`: how the pill moves and handles touch. The maths is in `logic/PillPhysics`.
-- `PillDragLayer`: draws the pill while it moves. Never move a window once per frame; it lags behind the finger.
+- `PillDragLayer`: draws the pill while it moves, and with `PillMorphView` while it changes between small and wide. Never move or resize a window once per frame; it lags behind.
 - `PillContent`: how the pill looks. The overlay and the settings preview both use it, so change it only there. Set every visual property explicitly: services and activities have different default themes.
 - Settings: the main screen holds only status, switches and links. Anything that can grow into a list gets its own `SubScreenActivity`.
 - `update/`: download, signature check and storage of the database. Everything downloaded is untrusted until `DatabaseFile.open` accepts it.

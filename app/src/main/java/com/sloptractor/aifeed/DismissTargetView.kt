@@ -63,7 +63,8 @@ class DismissTargetView(context: Context) : View(context) {
             duration = DURATION_MS
             addUpdateListener {
                 circleScale = it.animatedValue as Float
-                if (circleScale == 0f) visibility = INVISIBLE
+                // Growing also starts at 0, and must not hide the target it is about to show.
+                if (scale == 0f && circleScale == 0f) visibility = INVISIBLE
             }
             start()
         }

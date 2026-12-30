@@ -2,6 +2,52 @@
 
 Newest first. The format is described in [CLAUDE.md](CLAUDE.md).
 
+## 2026-12-30 19:53 +0600: Shrinking pill no longer jumps at the end
+
+Unreleased. Reported by testing on a phone.
+
+**Fixed**
+- The shrinking pill became too narrow and then jumped to its real size. Its size is measured before it is on screen, and Android ignores "start/end" icons until then, so the flag was left out: 288 px instead of 408 px at medium size.
+- When the next video's creator loaded late, the pill disappeared after a swipe and popped back in. The picture of it now stays until the creator is known, at most 2.5 s.
+
+**Verified:** in a scratch copy with Robolectric (Android's own layout code), the measured and real sizes differed before the fix and are equal after it for all sizes, small and wide. 70 unit tests, lint without errors, debug and release builds.
+
+**Not verified:** the animation on a phone after the fix.
+
+## 2026-12-30 19:49 +0600: New wide pill, and an animation between small and wide
+
+Unreleased.
+
+**Changed**
+- The wide pill has a header with a symbol, what was found, and below it why. The buttons are lower and fill the width; their touch areas are still 48dp. A long rule no longer stretches the pill across the screen.
+- The pill grows from small to wide in 0.3 s and shrinks in 0.24 s: one background changes size while the buttons fade over. It is drawn in the drag layer; the touchable window changes once, while invisible.
+- After Skip or Report & skip, a picture of the small pill stays during the swipe instead of blinking. It takes no touches, and the touchable window is still removed before the swipe. It goes away after 2.5 s if no pill follows.
+- Touches are ignored while the pill changes form, so a tap cannot hit a button that just appeared.
+
+**Verified:** 70 unit tests, lint without errors, debug and release builds. On a phone (CPH2719, Android 16): the new design in the settings preview, and the service restarting without a crash.
+
+**Not verified:** the animation, and swiping under the picture, in Reels.
+
+## 2026-12-30 19:41 +0600: Dismiss target, pill position, Not AI and a new small pill
+
+Unreleased. Reported by testing on a phone.
+
+**Fixed**
+- The ✕ for hiding the pill never appeared. Its grow animation starts at size 0, and the code that hides it at size 0 ran on that first frame.
+- After dragging the wide pill, the small one came back in the middle of the screen instead of at the side, because the wide pill's centre was saved. Now only the side and the height are taken from the saved position.
+- Not AI on a video flagged because of a reported creator now removes that creator from the list, and withdraws the learning examples from reporting them.
+
+**Changed**
+- The small pill is a single capsule with a flag in a coloured circle, instead of a button inside a second outline.
+
+**Verified:** unit tests (position and withdrawn reports have new ones), lint without errors, debug and release builds.
+
+**Seen on a phone (CPH2719, Android 16):** the new small pill in the settings preview, and learning saving its first examples from real Reels.
+
+**Not verified:** the ✕, the pill position and Not AI on a phone.
+
+Replaces the first APK of the 0.3 release, with the same version code. Apps that already have the first one cannot be told about it.
+
 ## 2026-12-30 19:30 +0600: 0.3 prepared for release
 
 `versionName` 0.3, `versionCode` 3. Contains every "Unreleased" entry since 0.2. First version with the internet permission, used only to download the detection database.

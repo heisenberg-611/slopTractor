@@ -2,6 +2,7 @@ package com.sloptractor.aifeed
 
 import android.content.Context
 import android.graphics.Point
+import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -15,6 +16,9 @@ class PillDragLayer(context: Context, private val dismissTargetSize: Int) : Fram
 
     /** Looks exactly like the pill in the touchable window. */
     val pill = LinearLayout(context)
+
+    /** Shown instead of [pill] while it changes between small and wide. */
+    val morph = PillMorphView(context)
     private val dismissTarget = DismissTargetView(context)
     private val hide = Runnable { visibility = INVISIBLE }
 
@@ -26,6 +30,8 @@ class PillDragLayer(context: Context, private val dismissTargetSize: Int) : Fram
         // Drawn once into a texture, then only moved, scaled and faded.
         pill.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         addView(pill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        morph.visibility = INVISIBLE
+        addView(morph, LayoutParams(0, 0, Gravity.TOP or Gravity.LEFT))
     }
 
     /** Gets the window ready while the finger is down, so that a drag can start without a gap. */
@@ -36,6 +42,10 @@ class PillDragLayer(context: Context, private val dismissTargetSize: Int) : Fram
 
     fun setPillVisible(visible: Boolean) {
         pill.visibility = if (visible) VISIBLE else INVISIBLE
+    }
+
+    fun setMorphVisible(visible: Boolean) {
+        morph.visibility = if (visible) VISIBLE else INVISIBLE
     }
 
     fun movePill(x: Float, y: Float) {
