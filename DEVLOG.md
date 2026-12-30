@@ -2,6 +2,21 @@
 
 Newest first. The format is described in [CLAUDE.md](CLAUDE.md).
 
+## 2026-12-30 20:32 +0600: Evaluating the caption model
+
+Unreleased.
+
+**Added**
+- `database-tool` command `evaluate`: trains on `training/`, prints the test result and the words that count most, and writes nothing.
+- Developer options, hidden until the version number on the main screen is tapped seven times. They show the same report for the examples on the phone, the time it took and the model in use. They change nothing.
+
+**Changed**
+- `TextFeatures` names its features before hashing them. The hashes are the same, so `VERSION` stays 1.
+
+**Verified:** unit tests, lint without errors, debug and release builds. `evaluate` on invented captions in a scratch copy, with the database file unchanged. The seven taps, the screen and switching it off in Robolectric.
+
+**Not verified:** the screen on a real phone, and how long an evaluation takes there.
+
 ## 2026-12-30 20:10 +0600: Maintainer guide
 
 Unreleased.

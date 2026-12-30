@@ -4,6 +4,7 @@ import com.sloptractor.aifeed.logic.DatabaseNames
 import com.sloptractor.aifeed.logic.DetectionData
 import com.sloptractor.aifeed.logic.ExampleBook
 import com.sloptractor.aifeed.logic.LearningExample
+import com.sloptractor.aifeed.logic.ModelReport
 import com.sloptractor.aifeed.logic.ModelTrainer
 import com.sloptractor.aifeed.logic.TrainingResult
 import java.io.File
@@ -27,9 +28,10 @@ private val APP_KEY_FILE = File("app/src/main/java/com/sloptractor/aifeed/update
 fun main(args: Array<String>) {
     when (args.singleOrNull()) {
         "keygen" -> generateKey()
+        "evaluate" -> println(ModelReport.create(readExamples().all, base = null).format())
         "build" -> buildDatabase(withModel = true)
         "build-without-model" -> buildDatabase(withModel = false)
-        else -> fail("Usage: ./gradlew -q :database-tool:run --args=\"keygen|build|build-without-model\"")
+        else -> fail("Usage: ./gradlew -q :database-tool:run --args=\"keygen|evaluate|build|build-without-model\"")
     }
 }
 
@@ -82,10 +84,7 @@ private fun buildDatabase(withModel: Boolean) {
 
 /** Trains on every export in training/. Null keeps the model that is already published. */
 private fun trainShared(): CaptionClassifier? {
-    val book = ExampleBook(maxPerSide = Int.MAX_VALUE)
-    TRAINING_DIR.listFiles { file -> file.extension == "tsv" }.orEmpty().sorted().forEach { file ->
-        file.forEachLine { line -> LearningExample.decode(line)?.let { book.add(it) } }
-    }
+    val book = readExamples()
     println("Examples in $TRAINING_DIR/: ${book.aiCount} AI, ${book.otherCount} other")
     return when (val result = ModelTrainer.train(book.all, base = null)) {
         TrainingResult.NotEnoughExamples -> {
@@ -101,6 +100,14 @@ private fun trainShared(): CaptionClassifier? {
             result.classifier
         }
     }
+}
+
+private fun readExamples(): ExampleBook {
+    val book = ExampleBook(maxPerSide = Int.MAX_VALUE)
+    TRAINING_DIR.listFiles { file -> file.extension == "tsv" }.orEmpty().sorted().forEach { file ->
+        file.forEachLine { line -> LearningExample.decode(line)?.let { book.add(it) } }
+    }
+    return book
 }
 
 private fun appPublicKey(): PublicKey {

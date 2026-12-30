@@ -111,6 +111,17 @@
             <include
                 android:id="@+id/menu_logs"
                 layout="@layout/row_menu" />
+
+            <include
+                android:id="@+id/menu_developer"
+                layout="@layout/row_menu"
+                android:visibility="gone" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/version"
+            style="@style/Text.Hint"
+            android:gravity="center"
+            android:minHeight="48dp" />
     </LinearLayout>
 </ScrollView>

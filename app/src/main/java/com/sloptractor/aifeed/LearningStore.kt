@@ -5,11 +5,13 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import com.sloptractor.aifeed.logic.CaptionClassifier
 import com.sloptractor.aifeed.logic.DetectionData
 import com.sloptractor.aifeed.logic.ExampleBook
 import com.sloptractor.aifeed.logic.ExampleSource
 import com.sloptractor.aifeed.logic.LearningExample
+import com.sloptractor.aifeed.logic.ModelReport
 import com.sloptractor.aifeed.logic.ModelTrainer
 import com.sloptractor.aifeed.logic.TrainingResult
 import com.sloptractor.aifeed.update.DetectionDatabase
@@ -27,6 +29,10 @@ import java.util.concurrent.TimeUnit
 class LearningStore(context: Context) {
 
     class Summary(val aiCount: Int, val otherCount: Int, val result: TrainingResult)
+
+    enum class ModelInUse { NONE, OWN, SHARED }
+
+    class Inspection(val report: ModelReport, val modelInUse: ModelInUse, val durationMs: Long)
 
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -73,6 +79,24 @@ class LearningStore(context: Context) {
             val result = lastResult ?: train()
             val summary = Summary(BOOK.aiCount, BOOK.otherCount, result)
             MAIN_THREAD.post { onResult(summary) }
+        }
+    }
+
+    /** For developers: tests the model on the stored examples without changing the one in use. */
+    fun inspect(onResult: (Inspection) -> Unit) {
+        WORKER.execute {
+            loadExamples()
+            val startMs = SystemClock.elapsedRealtime()
+            val shared = DetectionDatabase.current(appContext).classifier
+            val report = ModelReport.create(BOOK.all, shared?.model)
+            val modelInUse = when {
+                !isGuessing() -> ModelInUse.NONE
+                ownClassifier != null -> ModelInUse.OWN
+                shared != null -> ModelInUse.SHARED
+                else -> ModelInUse.NONE
+            }
+            val inspection = Inspection(report, modelInUse, SystemClock.elapsedRealtime() - startMs)
+            MAIN_THREAD.post { onResult(inspection) }
         }
     }
 

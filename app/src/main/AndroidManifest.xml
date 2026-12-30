@@ -42,6 +42,7 @@
         <activity android:name=".StatsActivity" />
         <activity android:name=".LearningActivity" />
         <activity android:name=".UpdatesActivity" />
+        <activity android:name=".DeveloperActivity" />
         <activity android:name=".LogsActivity" />
 
         <service

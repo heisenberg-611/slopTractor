@@ -141,6 +141,25 @@
     <string name="updates_checking">Checking…</string>
     <string name="updates_waiting">Android has not run the check yet. It will run when there is a connection.</string>
 
+    <!-- Developer options, hidden by default -->
+    <string name="version">Version %1$s</string>
+    <plurals name="developer_taps">
+        <item quantity="one">%1$d more tap for developer options</item>
+        <item quantity="other">%1$d more taps for developer options</item>
+    </plurals>
+    <string name="developer_on">Developer options are on</string>
+    <string name="developer_already_on">Developer options are already on</string>
+    <string name="developer_header">Developer options</string>
+    <string name="developer_model">Caption model</string>
+    <string name="developer_model_hint">Trains and tests a model on this phone’s examples, and lists the words that count most. The model in use does not change.</string>
+    <string name="developer_evaluate">Evaluate model</string>
+    <string name="developer_evaluating">Evaluating…</string>
+    <string name="developer_report">In use: %1$s\nTime: %2$d ms\n\n%3$s</string>
+    <string name="developer_model_none">none</string>
+    <string name="developer_model_own">trained on this phone</string>
+    <string name="developer_model_shared">from the detection database</string>
+    <string name="developer_turn_off">Turn off developer options</string>
+
     <!-- Accessibility disclosure -->
     <string name="disclosure_title">Before you turn this on</string>
     <string name="disclosure_continue">Continue to settings</string>

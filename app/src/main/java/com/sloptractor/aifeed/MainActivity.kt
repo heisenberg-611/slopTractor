@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import android.widget.Button
@@ -16,17 +17,24 @@ import android.widget.Toast
 import com.sloptractor.aifeed.logic.AppRelease
 import com.sloptractor.aifeed.logic.DatabaseNames
 import com.sloptractor.aifeed.logic.PillVisibility
+import com.sloptractor.aifeed.logic.TapCounter
 import com.sloptractor.aifeed.update.DetectionDatabase
 import com.sloptractor.aifeed.update.UpdateScheduler
 
 class MainActivity : Activity() {
 
     private lateinit var keywordStore: KeywordStore
+    private val versionTaps = TapCounter(TAPS_FOR_DEVELOPER, MAX_TAP_PAUSE_MS)
+    private var tapToast: Toast? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         keywordStore = KeywordStore(this)
         setContentView(R.layout.activity_main)
+        findViewById<TextView>(R.id.version).apply {
+            text = getString(R.string.version, BuildConfig.VERSION_NAME)
+            setOnClickListener { onVersionTapped() }
+        }
 
         findViewById<Switch>(R.id.auto_skip).apply {
             // The store is the source of truth, not the saved view state.
@@ -34,6 +42,29 @@ class MainActivity : Activity() {
             isChecked = keywordStore.isAutoSkipEnabled()
             setOnCheckedChangeListener { _, isChecked -> keywordStore.setAutoSkipEnabled(isChecked) }
         }
+    }
+
+    /** Seven quick taps on the version switch the developer options on, as in Android's settings. */
+    private fun onVersionTapped() {
+        val developer = DeveloperStore(this)
+        if (developer.isEnabled) {
+            showTapToast(getString(R.string.developer_already_on))
+            return
+        }
+        val remaining = versionTaps.onTap(SystemClock.elapsedRealtime())
+        if (remaining == 0) {
+            developer.isEnabled = true
+            showMenu()
+            showTapToast(getString(R.string.developer_on))
+        } else if (remaining <= TAPS_ANNOUNCED) {
+            showTapToast(resources.getQuantityString(R.plurals.developer_taps, remaining, remaining))
+        }
+    }
+
+    /** Replaces the last one, so that quick taps do not queue up messages. */
+    private fun showTapToast(message: String) {
+        tapToast?.cancel()
+        tapToast = Toast.makeText(this, message, Toast.LENGTH_SHORT).apply { show() }
     }
 
     override fun onResume() {
@@ -100,6 +131,15 @@ class MainActivity : Activity() {
             getString(if (logging) R.string.on else R.string.off),
             LogsActivity::class.java,
         )
+        showDeveloperRow()
+    }
+
+    private fun showDeveloperRow() {
+        val isEnabled = DeveloperStore(this).isEnabled
+        findViewById<View>(R.id.menu_developer).visibility = if (isEnabled) View.VISIBLE else View.GONE
+        if (isEnabled) {
+            showMenuRow(R.id.menu_developer, R.string.developer_header, "", DeveloperActivity::class.java)
+        }
     }
 
     private fun showMenuRow(rowId: Int, titleId: Int, value: String, screen: Class<out Activity>) {
@@ -150,6 +190,9 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val TAPS_FOR_DEVELOPER = 7
+        private const val TAPS_ANNOUNCED = 3
+        private const val MAX_TAP_PAUSE_MS = 1000L
         private const val RELEASE_PAGE_PREFIX = "https://github.com/heisenberg-611/slopTractor/releases/tag/v"
     }
 }
