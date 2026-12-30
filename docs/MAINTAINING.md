@@ -97,10 +97,21 @@ Each phone learns by itself. A shared model helps people who have not collected 
 
 1. Collect files made with **Learning → Export examples**, from people who agreed to share them. They contain captions and usernames.
 2. Put them in `training/` in the project folder. Git ignores it.
-3. Run `build`. The tool trains a model and tests it on creators it has not seen. It includes the model only if it finds at least 20% of the AI examples and wrongly flags at most 2% of the others.
-4. Delete the files when you no longer need them.
+3. See how good a model would be. This changes nothing:
+
+   ```bash
+   ./gradlew -q :database-tool:run --args="evaluate"
+   ```
+
+   It prints the test result and the words that count most. Odd words near the top usually mean wrong labels: correct the first column of the files (`REPORTED`, `NOT_AI`, or `WATCHED` for unsure) and run it again. When you change the training code, compare results on the same files.
+4. Run `build`. The tool trains a model and tests it on creators it has not seen. It includes the model only if it finds at least 20% of the AI examples and wrongly flags at most 2% of the others.
+5. Delete the files when you no longer need them.
 
 It needs at least 30 AI examples from 10 creators, and 100 others. The published file contains numbers derived from the captions, not the captions. Do not lower the limits to get a model through: they are what protects users from false guesses.
+
+### Developer options in the app
+
+Tap the version number at the bottom of the main screen seven times. **Developer options → Evaluate model** then shows the same report for the examples on that phone, how long it took, and which model is in use. It changes nothing.
 
 ## App release
 

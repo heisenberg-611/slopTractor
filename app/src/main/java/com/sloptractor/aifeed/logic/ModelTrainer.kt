@@ -48,11 +48,7 @@ object ModelTrainer {
 
     /** [base] is the starting point, normally from the downloaded database. */
     fun train(examples: Collection<LearningExample>, base: TextModel?): TrainingResult {
-        val samples = examples.mapNotNull { example ->
-            TextFeatures.extract(example.video)?.let {
-                Sample(it, example.source.isAi, example.source.weight, example.video.handle)
-            }
-        }
+        val samples = samplesOf(examples)
         val ai = samples.filter { it.isAi }
         val hasEnough = ai.size >= MIN_AI_EXAMPLES &&
             ai.distinctBy { it.creator }.size >= MIN_AI_CREATORS &&
@@ -63,6 +59,19 @@ object ModelTrainer {
         if (evaluation.foundShare < MIN_FOUND_SHARE) return TrainingResult.NotReliable(evaluation)
         return TrainingResult.Ready(CaptionClassifier(fit(samples, base), evaluation.threshold), evaluation)
     }
+
+    /** The model for a [ModelReport], however few examples there are. Null without both kinds. */
+    fun fitForInspection(examples: Collection<LearningExample>, base: TextModel?): TextModel? {
+        val samples = samplesOf(examples)
+        return if (samples.any { it.isAi } && samples.any { !it.isAi }) fit(samples, base) else null
+    }
+
+    private fun samplesOf(examples: Collection<LearningExample>): List<Sample> =
+        examples.mapNotNull { example ->
+            TextFeatures.extract(example.video)?.let {
+                Sample(it, example.source.isAi, example.source.weight, example.video.handle)
+            }
+        }
 
     /**
      * Scores every sample with a model that never saw its creator; otherwise the model could pass
