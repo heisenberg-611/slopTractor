@@ -4,7 +4,7 @@ Thanks for helping improve SlopTractor! Because this project uses Android's `Acc
 
 ## Core Principles
 
-1. **No `INTERNET` permission** — All detection, blocklists, and counters must remain 100% local on-device. Do not add network permissions, analytics, or telemetry SDKs.
+1. **Nothing leaves the device** — All detection, blocklists, learning, and counters must remain 100% local. The internet is used only to download the signed detection database; `NetworkScopeTest` fails if any other class uses the network. Do not add analytics or telemetry SDKs.
 2. **Minimal dependencies** — Keep runtime dependencies at zero (Android framework APIs only) unless there is a compelling reason.
 3. **Pure Kotlin logic with unit tests** — Put matching rules, screen classification, handle extraction, and session deduplication in `app/src/main/java/com/sloptractor/aifeed/logic/` with JUnit 4 tests in `app/src/test/`.
 4. **Never swipe unexpectedly** — Auto-skip must remain opt-in and off by default.
@@ -14,8 +14,20 @@ Coding rules are in [CLAUDE.md](CLAUDE.md); they apply to people and AI assistan
 ## Useful Ways to Contribute
 
 - **Localized AI disclosure strings**: Instagram and YouTube localize `"AI content"`, `"AI-generated profile"`, and `"AI: Content was made with AI"` per device language. Share `AIFEED` debug Logcat snippets from non-English devices in an issue or PR.
-- **Screen-detection updates**: If an Instagram or YouTube update renames internal Reels/Shorts view IDs, update `FeedScreenDetector.kt` and add a unit test.
+- **Screen-detection updates**: If an Instagram or YouTube update renames internal Reels/Shorts view IDs, update `FeedScreenDetector.kt` and `database/source.txt`, and add a unit test.
 - **False-positive fixes**: If platform UI chrome (like `"Translate with AI"`) triggers a false match, add a regression test in `RuleMatchingAndBlocklistTest.kt`.
+
+## Publishing a Database Update (maintainer)
+
+Apps check once a day and accept only files signed with `database-signing.key`. That file is git-ignored: **keep a backup, and never share it.** Without it, installed apps cannot be updated this way again; anyone who has it can change what they detect.
+
+1. Edit `database/source.txt`.
+2. Optional: put exported examples (`*.tsv`) in `training/`. The tool trains a shared caption model on them and leaves it out if it is not reliable enough. The published file then contains numbers derived from those captions, not the captions.
+3. Build it. The version goes up by itself:
+   ```bash
+   ./gradlew -q :database-tool:run --args="build"
+   ```
+4. Commit `database/` and push it to `main`. That publishes it.
 
 ## Development Workflow
 
@@ -24,7 +36,7 @@ Coding rules are in [CLAUDE.md](CLAUDE.md); they apply to people and AI assistan
    git checkout -b fix/my-change
    ```
 2. Make focused changes and add unit tests for any logic change.
-3. Verify tests pass and no permissions were added:
+3. Verify tests pass:
    ```bash
    ./gradlew testDebugUnitTest lintDebug assembleDebug
    ```

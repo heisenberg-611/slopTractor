@@ -11,6 +11,8 @@ import android.widget.Button
 import android.widget.Switch
 import android.widget.TextView
 import com.sloptractor.aifeed.logic.PillVisibility
+import com.sloptractor.aifeed.update.DetectionDatabase
+import com.sloptractor.aifeed.update.UpdateScheduler
 
 class MainActivity : Activity() {
 
@@ -33,6 +35,7 @@ class MainActivity : Activity() {
         super.onResume()
         showServiceStatus()
         showMenu()
+        UpdateScheduler(this).ensureScheduled()
     }
 
     private fun showMenu() {
@@ -51,7 +54,20 @@ class MainActivity : Activity() {
         showMenuRow(R.id.menu_pill, R.string.pill_header, getString(pillState), PillActivity::class.java)
         showMenuRow(R.id.menu_creators, R.string.creators_header, "$creators", CreatorsActivity::class.java)
         showMenuRow(R.id.menu_keywords, R.string.keywords_header, "$keywords", KeywordsActivity::class.java)
+        showMenuRow(
+            R.id.menu_learning,
+            R.string.learning_header,
+            getString(if (LearningStore(this).isRecording()) R.string.on else R.string.off),
+            LearningActivity::class.java,
+        )
         showMenuRow(R.id.menu_stats, R.string.stats_header, "$rules", StatsActivity::class.java)
+        val databaseVersion = DetectionDatabase.current(this).version
+        showMenuRow(
+            R.id.menu_updates,
+            R.string.updates_header,
+            if (databaseVersion == 0) "" else "$databaseVersion",
+            UpdatesActivity::class.java,
+        )
         showMenuRow(
             R.id.menu_logs,
             R.string.logs_header,

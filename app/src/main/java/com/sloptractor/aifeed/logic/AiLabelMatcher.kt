@@ -5,6 +5,11 @@ enum class RuleType {
     AI_PROFILE,
     BLOCKED_CREATOR,
     KEYWORD,
+    CAPTION_MODEL,
+    ;
+
+    /** The platform says so itself; everything else is a guess the user can correct. */
+    val isPlatformLabel: Boolean get() = this == OFFICIAL_LABEL || this == AI_PROFILE
 }
 
 data class MatchResult(
@@ -23,6 +28,8 @@ object AiLabelMatcher {
     const val OVERLAY_LABELLED_AI = "Labelled AI"
     const val OVERLAY_AI_PROFILE = "AI profile"
     const val OVERLAY_POSSIBLY_AI = "Possibly AI"
+
+    const val CAPTION_MODEL_RULE = "Caption looks like AI"
 
     const val OFFICIAL_INSTAGRAM_AI_CONTENT = "AI content"
     const val OFFICIAL_INSTAGRAM_AI_PROFILE = "AI-generated profile"
@@ -110,15 +117,19 @@ object AiLabelMatcher {
      *    cannot count as official platform badges.
      * 2. Local reported creator blocklist (matched against extracted creator handle).
      * 3. User keywords/hashtags: case-insensitive match in visible captions/titles (see [findMatch]).
+     * 4. The caption model's opinion, passed in as [looksLikeAi].
      */
     fun matchNodes(
         nodes: List<NodeSnapshot>,
         keywords: List<String>,
         creatorHandle: String? = null,
         blockedCreators: Set<String> = emptySet(),
+        contentLabels: List<String> = OFFICIAL_CONTENT_LABELS,
+        profileLabels: List<String> = OFFICIAL_PROFILE_LABELS,
+        looksLikeAi: Boolean = false,
     ): MatchResult? {
         // 1. Official labels. A labelled video outranks a labelled profile wherever each appears.
-        findOfficialLabel(nodes, OFFICIAL_CONTENT_LABELS)?.let { label ->
+        findOfficialLabel(nodes, contentLabels)?.let { label ->
             return MatchResult(
                 ruleType = RuleType.OFFICIAL_LABEL,
                 matchedRule = label,
@@ -126,7 +137,7 @@ object AiLabelMatcher {
                 ruleKey = "Official: $label",
             )
         }
-        findOfficialLabel(nodes, OFFICIAL_PROFILE_LABELS)?.let { label ->
+        findOfficialLabel(nodes, profileLabels)?.let { label ->
             return MatchResult(
                 ruleType = RuleType.AI_PROFILE,
                 matchedRule = label,
@@ -155,6 +166,16 @@ object AiLabelMatcher {
                 matchedRule = matchedKeyword,
                 overlayTitle = OVERLAY_POSSIBLY_AI,
                 ruleKey = "Keyword: $matchedKeyword",
+            )
+        }
+
+        // 4. Caption model.
+        if (looksLikeAi) {
+            return MatchResult(
+                ruleType = RuleType.CAPTION_MODEL,
+                matchedRule = CAPTION_MODEL_RULE,
+                overlayTitle = OVERLAY_POSSIBLY_AI,
+                ruleKey = CAPTION_MODEL_RULE,
             )
         }
 

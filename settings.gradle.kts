@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "SlopTractor"
 include(":app")
+include(":database-tool")

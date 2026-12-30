@@ -39,6 +39,7 @@ class OverlayController(
     private data class MatchOverlayState(
         val title: String,
         val matchedRule: String,
+        val isGuess: Boolean,
         val onSkip: () -> Unit,
         val onKeep: () -> Unit,
     )
@@ -75,6 +76,7 @@ class OverlayController(
     fun showMatch(
         title: String,
         matchedRule: String,
+        isGuess: Boolean,
         onSkip: () -> Unit,
         onKeep: () -> Unit,
         onReportClick: () -> Unit,
@@ -83,6 +85,7 @@ class OverlayController(
         currentMatch = MatchOverlayState(
             title = title,
             matchedRule = matchedRule,
+            isGuess = isGuess,
             onSkip = onSkip,
             onKeep = onKeep,
         )
@@ -124,7 +127,7 @@ class OverlayController(
         }
 
         val match = currentMatch
-        val pillMatch = match?.let { PillContent.Match(it.title, it.matchedRule) }
+        val pillMatch = match?.let { PillContent.Match(it.title, it.matchedRule, it.isGuess) }
         val content = PillContent(context, settings.style)
         val root = PillContainer(context)
         content.fill(

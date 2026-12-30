@@ -28,7 +28,8 @@ class PillContent(baseContext: Context, private val style: PillStyle) {
 
     private val context = ContextThemeWrapper(baseContext, android.R.style.Theme_DeviceDefault)
 
-    class Match(val title: String, val rule: String)
+    /** [isGuess] offers "Not AI", which corrects us, instead of "Keep". */
+    class Match(val title: String, val rule: String, val isGuess: Boolean)
 
     class Actions(
         val onSkip: () -> Unit = {},
@@ -106,7 +107,8 @@ class PillContent(baseContext: Context, private val style: PillStyle) {
         root.addView(header(match))
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         row.addView(button(R.string.pill_skip, SKIP_COLOR, Color.WHITE, actions.onSkip, actions))
-        row.addView(button(R.string.pill_keep, palette.button, palette.text, actions.onKeep, actions), spaced())
+        val keepLabel = if (match.isGuess) R.string.pill_not_ai else R.string.pill_keep
+        row.addView(button(keepLabel, palette.button, palette.text, actions.onKeep, actions), spaced())
         row.addView(report, spaced())
         root.addView(row)
     }

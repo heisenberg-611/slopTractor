@@ -93,7 +93,11 @@ class PillActivity : SubScreenActivity(R.layout.activity_pill, R.string.pill_hea
         val style = store.style
         findViewById<TextView>(R.id.opacity_label).text = getString(R.string.pill_opacity, style.opacityPercent)
         val content = PillContent(this, style)
-        val match = PillContent.Match(AiLabelMatcher.OVERLAY_POSSIBLY_AI, getString(R.string.pill_preview_rule))
+        val match = PillContent.Match(
+            title = AiLabelMatcher.OVERLAY_POSSIBLY_AI,
+            rule = getString(R.string.pill_preview_rule),
+            isGuess = true,
+        )
         content.fill(findViewById<LinearLayout>(R.id.preview_normal), match = null, PillContent.Actions())
         content.fill(findViewById<LinearLayout>(R.id.preview_match), match, PillContent.Actions())
     }

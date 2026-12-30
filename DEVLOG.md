@@ -2,6 +2,41 @@
 
 Newest first. The format is described in [CLAUDE.md](CLAUDE.md).
 
+## 2026-12-30 18:59 +0600: First phone check of learning and updates
+
+Unreleased. CPH2719, Android 16, release build installed over 0.2.
+
+**Seen working:** the update kept settings and reported creators, and the accessibility service reconnected by itself. The Learning and Detection updates screens open and display correctly in dark mode. The daily job and Check now both ran in the `:updater` process and finished in under a second. No crash of the service.
+
+**Still open**
+- A successful download. The database is not on `main` yet, so "could not download" is expected; the app does not record whether the cause was that or the connection, so this does not prove the network security config works.
+- Learning, Not AI and guesses on real Reels. Learning was off, and Instagram was not opened.
+
+## 2026-12-30 18:51 +0600: Caption learning and signed detection updates
+
+Unreleased.
+
+**Added: learning from captions**
+- A small text classifier (logistic regression over 16,384 hashed features, 64 KB) that is trained on the phone. AI examples: Report & skip, and videos Instagram labels as AI. Other examples: the new **Not AI** button, and, with less weight, videos watched for 3 seconds or more without a report. Skip teaches nothing, because it would confirm the model's own guesses.
+- It is tested on creators it was not trained on, and only guesses if it finds at least 20% of AI examples while wrongly flagging at most 2% of others. The test needs 30 AI examples from 10 creators and 100 others. Guesses never trigger auto-skip.
+- The caption is the Instagram node whose text equals its description (AIFEED log, Instagram 460.0.0.45.74, English). YouTube is left out until a real Shorts log shows where the title is.
+- Recording is off by default in release builds and on in debug builds, like the diagnostic log.
+
+**Added: detection updates**
+- Labels, keywords, screen IDs and optionally a shared caption model come from `database/sloptractor.db`, checked once a day. It is signed (ECDSA P-256), must be newer than the current one, and is checked again on every load.
+- `INTERNET` and `ACCESS_NETWORK_STATE` permissions. Android cannot limit `INTERNET` to one class, so: the network security config trusts certificates for one host only, the download runs in its own process, and `NetworkScopeTest` fails if another class uses the network.
+- `database-tool` creates the key, trains the shared model and signs the file.
+
+**Changed**
+- The keyword list follows database updates unless the user edited it.
+- "Keep" reads "Not AI" when the match is a guess.
+
+**Measured:** on a Mac, training and testing with 3,000 examples took 0.11 s and judging a caption about 9 µs. On invented captions, scaling words by how differently the two groups use them raised the AI share found from 39% to 62% with 150 AI examples; captions without any signal never passed the test.
+
+**Verified:** 65 unit tests, lint without errors, debug and release builds.
+
+**Not verified:** anything on a phone: the new screens, a real download, the network security config, battery use, and how accurate the model is on real captions.
+
 ## 2026-12-28 23:56 +0600: Support Morphe YouTube (`app.morphe.android.youtube`)
 
 Unreleased.

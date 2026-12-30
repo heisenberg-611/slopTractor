@@ -77,7 +77,15 @@
                 layout="@layout/row_menu" />
 
             <include
+                android:id="@+id/menu_learning"
+                layout="@layout/row_menu" />
+
+            <include
                 android:id="@+id/menu_stats"
+                layout="@layout/row_menu" />
+
+            <include
+                android:id="@+id/menu_updates"
                 layout="@layout/row_menu" />
 
             <include

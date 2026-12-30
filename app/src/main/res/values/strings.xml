@@ -2,11 +2,12 @@
 <resources>
     <string name="app_name">SlopTractor</string>
     <string name="accessibility_service_label">SlopTractor AI Label Test</string>
-    <string name="accessibility_service_description">Reads visible text and content descriptions only on Instagram Reels and YouTube Shorts (including Morphe YouTube) to detect AI labels locally. No internet access. Swipes up only when you tap Skip or Report, or automatically if you turn on Auto-skip.</string>
+    <string name="accessibility_service_description">Reads visible text and content descriptions only on Instagram Reels and YouTube Shorts (including Morphe YouTube) to detect AI videos on this phone. If you turn on learning, captions are saved on this phone. The internet is used only to download detection updates; nothing it reads is sent. Swipes up only when you tap Skip or Report, or automatically if you turn on Auto-skip.</string>
 
     <!-- Overlay pill -->
     <string name="pill_skip">Skip</string>
     <string name="pill_keep">Keep</string>
+    <string name="pill_not_ai">Not AI</string>
     <string name="pill_report">Report &amp; skip</string>
     <string name="pill_rule">\u0020· %1$s</string>
     <string name="report_saved">Reported @%1$s as AI</string>
@@ -41,7 +42,7 @@
     <string name="pill_opacity">Opacity: %1$d%%</string>
 
     <!-- Settings screen -->
-    <string name="subtitle">Finds AI-labelled Reels and Shorts. Everything stays on this phone.</string>
+    <string name="subtitle">Finds AI-labelled Reels and Shorts. What it reads stays on this phone.</string>
     <string name="status_on">Detection is on</string>
     <string name="status_off">Detection is off</string>
     <string name="status_on_hint">Open Instagram Reels or YouTube Shorts to use it.</string>
@@ -67,7 +68,7 @@
     <string name="reset_defaults">Use defaults</string>
     <string name="keywords_saved">Keywords saved</string>
     <string name="stats_header">Results by rule</string>
-    <string name="stats_empty">Nothing yet. Skip and Keep choices are counted here.</string>
+    <string name="stats_empty">Nothing yet. Skip, Keep and Not AI choices are counted here.</string>
     <string name="stats_counts">Skipped %1$d · Kept %2$d · Auto-skipped %3$d</string>
     <string name="reset_counters">Reset counts</string>
     <string name="cancel">Cancel</string>
@@ -99,8 +100,43 @@
     <string name="logs_exported">Log exported. Check it before you share it.</string>
     <string name="logs_export_failed">Could not save the log</string>
 
+    <!-- Learning -->
+    <string name="learning_header">Learning</string>
+    <string name="learning_record">Learn from captions</string>
+    <string name="learning_record_hint">Saves the caption and creator name of Reels on this phone: ones you report, mark Not AI, or watch for 3 seconds or more, and ones Instagram labels as AI. SlopTractor learns from them what AI videos are described like. Nothing is sent. YouTube Shorts is not supported yet.</string>
+    <string name="learning_guess">Point out likely AI videos</string>
+    <string name="learning_guess_hint">Shows “Possibly AI” when a caption resembles known AI videos. These guesses never trigger Auto-skip.</string>
+    <string name="learning_progress">Progress</string>
+    <string name="learning_counts">AI: %1$d · Other: %2$d</string>
+    <string name="learning_collecting">Collecting examples. Guesses start after a test, which needs %1$d AI examples from %2$d creators and %3$d others.</string>
+    <string name="learning_shared_model">Until then, the model from the detection database is used.</string>
+    <string name="learning_not_reliable">Not reliable enough to use yet. In a test on creators it had not seen, it found %1$d%% of AI videos while wrongly flagging %2$d%% of others. It is tested again as you watch and report.</string>
+    <string name="learning_ready">In use. In a test on creators it had not seen, it found %1$d%% of AI videos and wrongly flagged %2$d%% of others.</string>
+    <string name="learning_export">Export examples</string>
+    <string name="learning_export_hint">The file contains captions and usernames from videos you watched. Read it before you share it.</string>
+    <string name="learning_exported">Examples exported</string>
+    <string name="learning_export_failed">Could not save the examples</string>
+    <string name="learning_delete">Delete all examples</string>
+    <string name="learning_delete_question">Delete all examples and everything learned from them?</string>
+
+    <!-- Updates -->
+    <string name="updates_header">Detection updates</string>
+    <string name="updates_automatic">Update automatically</string>
+    <string name="updates_automatic_hint">Once a day, downloads a list of AI labels, keywords and screen names from this project on GitHub. This is the only time SlopTractor uses the internet, and it sends nothing about you or what you watch. GitHub sees your IP address, as with any website.</string>
+    <string name="updates_built_in">Built-in database</string>
+    <string name="updates_version">Database version %1$d</string>
+    <string name="updates_never_checked">Not checked yet</string>
+    <string name="updates_last_check">%1$s: %2$s</string>
+    <string name="updates_updated">updated</string>
+    <string name="updates_up_to_date">up to date</string>
+    <string name="updates_rejected">rejected, the file was not valid</string>
+    <string name="updates_failed">could not download</string>
+    <string name="updates_check_now">Check now</string>
+    <string name="updates_checking">Checking…</string>
+    <string name="updates_waiting">Android has not run the check yet. It will run when there is a connection.</string>
+
     <!-- Accessibility disclosure -->
     <string name="disclosure_title">Before you turn this on</string>
     <string name="disclosure_continue">Continue to settings</string>
-    <string name="disclosure_message">SlopTractor uses Android\'s accessibility service.\n\n• Where: only Instagram and YouTube (including Morphe YouTube), and only on Reels and Shorts.\n\n• What it reads: visible text and descriptions, to find AI labels, reported creators and your keywords. If you record a diagnostic log, this text is also saved on your phone until you delete it. Test (debug) builds record by default and also write to the system log.\n\n• Privacy: the app has no internet permission. Nothing leaves your phone.\n\n• Swiping: it swipes up only when you tap Skip or Report. If you turn on Auto-skip, matched videos are swiped automatically.\n\nAndroid 13 or newer: if the switch is greyed out, open App info for SlopTractor, tap ⋮, then Allow restricted settings.</string>
+    <string name="disclosure_message">SlopTractor uses Android\'s accessibility service.\n\n• Where: only Instagram and YouTube (including Morphe YouTube), and only on Reels and Shorts.\n\n• What it reads: visible text and descriptions, to find AI labels, reported creators, your keywords and captions typical of AI videos. If you turn on Learning, captions and creator names of videos are saved on your phone until you delete them. If you record a diagnostic log, this text is also saved on your phone until you delete it. Test (debug) builds record by default and also write to the system log.\n\n• Privacy: nothing it reads is sent anywhere. The internet is used only to download detection updates once a day, which you can turn off under Detection updates.\n\n• Swiping: it swipes up only when you tap Skip or Report. If you turn on Auto-skip, matched videos are swiped automatically.\n\nAndroid 13 or newer: if the switch is greyed out, open App info for SlopTractor, tap ⋮, then Allow restricted settings.</string>
 </resources>

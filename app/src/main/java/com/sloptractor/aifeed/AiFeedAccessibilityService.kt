@@ -12,14 +12,22 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import com.sloptractor.aifeed.logic.AiLabelMatcher
+import com.sloptractor.aifeed.logic.CaptionExtractor
 import com.sloptractor.aifeed.logic.CreatorHandleExtractor
 import com.sloptractor.aifeed.logic.CreatorLookup
+import com.sloptractor.aifeed.logic.DetectionData
+import com.sloptractor.aifeed.logic.ExampleCollector
 import com.sloptractor.aifeed.logic.FeedScreenDetector
+import com.sloptractor.aifeed.logic.LearningExample
 import com.sloptractor.aifeed.logic.MatchResult
 import com.sloptractor.aifeed.logic.NodeSnapshot
+import com.sloptractor.aifeed.logic.RuleType
 import com.sloptractor.aifeed.logic.ScanThrottle
 import com.sloptractor.aifeed.logic.TargetApp
 import com.sloptractor.aifeed.logic.VideoSessionTracker
+import com.sloptractor.aifeed.logic.VideoText
+import com.sloptractor.aifeed.update.DetectionDatabase
+import com.sloptractor.aifeed.update.UpdateScheduler
 import java.util.concurrent.Executors
 
 class AiFeedAccessibilityService : AccessibilityService() {
@@ -29,6 +37,8 @@ class AiFeedAccessibilityService : AccessibilityService() {
     private lateinit var ruleStatsStore: RuleStatsStore
     private lateinit var overlayController: OverlayController
     private lateinit var diagnosticLog: DiagnosticLogStore
+    private lateinit var learningStore: LearningStore
+    private val exampleCollector = ExampleCollector(MIN_WATCH_MS)
     private val sessionTracker = VideoSessionTracker()
     private val scanThrottle = ScanThrottle(SCAN_DEBOUNCE_MS, SCAN_MAX_WAIT_MS, SCAN_HARD_LIMIT_MS)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -64,6 +74,9 @@ class AiFeedAccessibilityService : AccessibilityService() {
         ruleStatsStore = RuleStatsStore(this)
         overlayController = OverlayController(this)
         diagnosticLog = DiagnosticLogStore(this)
+        learningStore = LearningStore(this)
+        learningStore.load()
+        UpdateScheduler(this).ensureScheduled()
         log { listOf("Service connected") }
     }
 
@@ -213,17 +226,22 @@ class AiFeedAccessibilityService : AccessibilityService() {
         val update = observeVideo(feed) ?: return
 
         var shownMatchOnThisScan = false
+        var match: MatchResult? = null
         if (!update.overlayAlreadyHandled) {
             val keywords = keywordStore.getKeywords()
             val blockedCreators = creatorBlocklistStore.getBlockedHandles(app)
-            val match = AiLabelMatcher.matchNodes(
+            match = AiLabelMatcher.matchNodes(
                 nodes = nodes,
                 keywords = keywords,
                 creatorHandle = creatorHandle,
                 blockedCreators = blockedCreators,
+                contentLabels = feed.database.contentLabels,
+                profileLabels = feed.database.profileLabels,
+                looksLikeAi = feed.looksLikeAi,
             )
             if (match != null) {
-                if (keywordStore.isAutoSkipEnabled()) {
+                // The caption model guesses, so it may point a video out but never skip it.
+                if (keywordStore.isAutoSkipEnabled() && match.ruleType != RuleType.CAPTION_MODEL) {
                     val now = SystemClock.elapsedRealtime()
                     val cooldownRemainingMs = lastAutoSkipTimeMs + AUTO_SKIP_COOLDOWN_MS - now
                     if (cooldownRemainingMs > 0) {
@@ -238,11 +256,13 @@ class AiFeedAccessibilityService : AccessibilityService() {
                     }
                 } else {
                     log { listOf("[${app.displayName}] Flagged (${match.ruleKey})") }
-                    showBannerForMatch(update.videoId, match)
+                    showBannerForMatch(update.videoId, match, feed.text)
                     shownMatchOnThisScan = true
                 }
             }
         }
+
+        collectExample(update.isNewVideo, feed.text, match?.ruleType)
 
         if (!shownMatchOnThisScan) {
             if (update.isNewVideo) {
@@ -266,6 +286,9 @@ class AiFeedAccessibilityService : AccessibilityService() {
             val app: TargetApp,
             val nodes: List<NodeSnapshot>,
             val creator: CreatorLookup,
+            val text: VideoText?,
+            val looksLikeAi: Boolean,
+            val database: DetectionData,
             val readMs: Long,
         ) : ScreenRead
     }
@@ -278,17 +301,24 @@ class AiFeedAccessibilityService : AccessibilityService() {
                 ?: return ScreenRead.OtherScreen
             val allNodes = ArrayList<NodeSnapshot>(128)
             collectVisibleNodes(root, allNodes, depth = 0)
-            if (!FeedScreenDetector.isReelsOrShortsScreen(app, allNodes)) {
+            val database = DetectionDatabase.current(this)
+            if (!FeedScreenDetector.isReelsOrShortsScreen(app, allNodes, database.screenIds.getValue(app))) {
                 logUnrecognisedScreen(app, allNodes)
                 return ScreenRead.OtherScreen
             }
             lastUnrecognisedIds = null
 
             val nodes = FeedScreenDetector.withoutFloatingComments(allNodes)
+            val creator = CreatorHandleExtractor.findCreator(app, nodes)
+            // Without a certain creator the caption could belong to the neighbouring video.
+            val text = (creator as? CreatorLookup.Found)?.let { CaptionExtractor.extract(app, nodes, it.handle) }
             return ScreenRead.Feed(
                 app = app,
                 nodes = nodes,
-                creator = CreatorHandleExtractor.findCreator(app, nodes),
+                creator = creator,
+                text = text,
+                looksLikeAi = text != null && learningStore.classifier(database)?.looksLikeAi(text) == true,
+                database = database,
                 readMs = SystemClock.elapsedRealtime() - startMs,
             )
         } finally {
@@ -312,11 +342,26 @@ class AiFeedAccessibilityService : AccessibilityService() {
         return update
     }
 
-    private fun showBannerForMatch(videoId: String, match: MatchResult) {
+    private fun collectExample(isNewVideo: Boolean, text: VideoText?, match: RuleType?) {
+        record(exampleCollector.onVideo(SystemClock.elapsedRealtime(), isNewVideo, text, match))
+    }
+
+    private fun record(example: LearningExample?) {
+        if (!learningStore.isRecording()) {
+            exampleCollector.reset()
+            return
+        }
+        if (example == null) return
+        learningStore.record(example)
+        log { listOf("Learning example: ${example.source}") }
+    }
+
+    private fun showBannerForMatch(videoId: String, match: MatchResult, text: VideoText?) {
         sessionTracker.markOverlayShownOrDismissed(videoId)
         overlayController.showMatch(
             title = match.overlayTitle,
             matchedRule = match.ruleKey,
+            isGuess = !match.ruleType.isPlatformLabel,
             onSkip = {
                 log { listOf("Skip tapped (${match.ruleKey})") }
                 ruleStatsStore.recordSkip(match.ruleKey)
@@ -325,6 +370,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
             onKeep = {
                 log { listOf("Keep tapped (${match.ruleKey})") }
                 ruleStatsStore.recordKeep(match.ruleKey)
+                if (!match.ruleType.isPlatformLabel) record(exampleCollector.onVerdict(text, isAi = false))
             },
             onReportClick = { onReportCurrentCreator() },
         )
@@ -349,6 +395,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
 
         // Handled, so that this video is not flagged again if the swipe does not leave it.
         observeVideo(feed)?.let { sessionTracker.markOverlayShownOrDismissed(it.videoId) }
+        record(exampleCollector.onVerdict(feed.text, isAi = true))
         log { listOf("[${feed.app.displayName}] Reported @$saved") }
         Toast.makeText(this, getString(R.string.report_saved, saved), Toast.LENGTH_SHORT).show()
         swipeToNextVideo()
@@ -478,6 +525,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
         scanThrottle.reset()
         missingRootChecks = 0
         isSessionActive = false
+        if (::learningStore.isInitialized) record(exampleCollector.onLeft(SystemClock.elapsedRealtime()))
         creatorRetries = 0
         sessionTracker.resetActiveVideo()
         if (::overlayController.isInitialized) {
@@ -498,6 +546,7 @@ class AiFeedAccessibilityService : AccessibilityService() {
         private const val OVERLAY_REMOVAL_DELAY_MS = 50L
         private const val AUTO_SKIP_COOLDOWN_MS = 1200L
         private const val SWIPE_DURATION_MS = 260L
+        private const val MIN_WATCH_MS = 3000L
         private const val MAX_TREE_DEPTH = 64
         private const val MAX_NODES = 600
     }

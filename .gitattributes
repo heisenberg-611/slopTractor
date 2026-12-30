@@ -1,0 +1,2 @@
+# Signed: changing a byte, such as a line ending, breaks the signature.
+database/sloptractor.db -text

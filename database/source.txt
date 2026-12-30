@@ -1,0 +1,56 @@
+// What detection looks for. Edit, then build and push the database (see CONTRIBUTING.md).
+// Each line is a key, a tab and a value. Labels and IDs must come from a real log.
+
+content_label	AI content
+content_label	AI: Content was made with AI
+profile_label	AI-generated profile
+
+keyword	AI-generated
+keyword	AI content
+keyword	Content was made with AI
+keyword	AI info
+keyword	altered or synthetic
+keyword	#aiart
+keyword	#sora
+
+instagram_screen_id	clips_viewer
+instagram_screen_id	clips_video
+instagram_screen_id	clips_ufi
+instagram_screen_id	clips_author
+instagram_screen_id	clips_caption
+instagram_screen_id	clips_audio
+instagram_screen_id	clips_media
+instagram_screen_id	clips_swipe
+instagram_screen_id	clips_root
+instagram_screen_id	clips_recycler
+instagram_screen_id	clips_item
+instagram_screen_id	clips_like
+instagram_screen_id	clips_comment
+instagram_screen_id	clips_share
+instagram_screen_id	clips_more
+instagram_screen_id	clips_action
+instagram_screen_id	clips_overlay
+instagram_screen_id	clips_attribution
+instagram_screen_id	clips_pivot
+
+youtube_screen_id	reel_recycler
+youtube_screen_id	reel_player
+youtube_screen_id	reel_watch
+youtube_screen_id	reel_dyn_
+youtube_screen_id	reel_progress
+youtube_screen_id	reel_main_toolbar
+youtube_screen_id	reel_channel
+youtube_screen_id	reel_like
+youtube_screen_id	reel_dislike
+youtube_screen_id	reel_comment
+youtube_screen_id	reel_share
+youtube_screen_id	reel_pivot
+youtube_screen_id	reel_metapanel
+youtube_screen_id	reel_video
+youtube_screen_id	shorts_player
+youtube_screen_id	shorts_video
+youtube_screen_id	shorts_metadata
+youtube_screen_id	shorts_action
+youtube_screen_id	shorts_toolbar
+youtube_screen_id	shorts_reel
+youtube_screen_id	shorts_pivot

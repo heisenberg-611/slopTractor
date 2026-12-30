@@ -2,32 +2,35 @@ package com.sloptractor.aifeed
 
 import android.content.Context
 import com.sloptractor.aifeed.logic.AiLabelMatcher
+import com.sloptractor.aifeed.update.DetectionDatabase
 
 class KeywordStore(context: Context) {
 
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun getKeywords(): List<String> {
-        val raw = prefs.getString(KEY_KEYWORDS, null) ?: return AiLabelMatcher.DEFAULT_KEYWORDS
-        return AiLabelMatcher.parseKeywords(raw)
+        val own = prefs.getString(KEY_KEYWORDS, null)?.let { AiLabelMatcher.parseKeywords(it) }
+        // Older versions also stored the defaults, which would shut out keywords from updates.
+        return if (own == null || own == AiLabelMatcher.DEFAULT_KEYWORDS) defaults() else own
     }
 
-    fun getRawKeywordsText(): String {
-        val stored = prefs.getString(KEY_KEYWORDS, null)
-        return stored ?: AiLabelMatcher.DEFAULT_KEYWORDS.joinToString("\n")
-    }
+    fun getRawKeywordsText(): String = getKeywords().joinToString("\n")
 
     fun saveRawKeywordsText(raw: String): List<String> {
         val parsed = AiLabelMatcher.parseKeywords(raw)
+        if (parsed == defaults()) return resetToDefaults()
         prefs.edit().putString(KEY_KEYWORDS, parsed.joinToString("\n")).apply()
         return parsed
     }
 
     fun resetToDefaults(): List<String> {
-        val defaults = AiLabelMatcher.DEFAULT_KEYWORDS
-        prefs.edit().putString(KEY_KEYWORDS, defaults.joinToString("\n")).apply()
-        return defaults
+        prefs.edit().remove(KEY_KEYWORDS).apply()
+        return defaults()
     }
+
+    /** Changes when a new database is downloaded. */
+    private fun defaults(): List<String> = DetectionDatabase.current(appContext).keywords
 
     fun isAutoSkipEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_SKIP, false)
 

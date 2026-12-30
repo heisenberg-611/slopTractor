@@ -38,6 +38,11 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+database-signing.key
+
+# Exported learning examples: captions and usernames
+training/
+*.tsv
 
 # macOS
 .DS_Store

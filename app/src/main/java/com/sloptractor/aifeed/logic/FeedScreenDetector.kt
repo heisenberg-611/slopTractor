@@ -92,12 +92,17 @@ object FeedScreenDetector {
     private val FLOATING_COMMENT_REGEX =
         Regex("""^\S+ commented: (.*)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
-    fun isReelsOrShortsScreen(app: TargetApp, nodes: List<NodeSnapshot>): Boolean {
+    fun builtInScreenIds(app: TargetApp): List<String> = when (app) {
+        TargetApp.INSTAGRAM -> INSTAGRAM_REELS_ID_MARKERS
+        TargetApp.YOUTUBE -> YOUTUBE_SHORTS_ID_MARKERS
+    }
+
+    fun isReelsOrShortsScreen(
+        app: TargetApp,
+        nodes: List<NodeSnapshot>,
+        markers: List<String> = builtInScreenIds(app),
+    ): Boolean {
         if (nodes.isEmpty()) return false
-        val markers = when (app) {
-            TargetApp.INSTAGRAM -> INSTAGRAM_REELS_ID_MARKERS
-            TargetApp.YOUTUBE -> YOUTUBE_SHORTS_ID_MARKERS
-        }
         return nodes.any { node ->
             val id = node.viewIdResourceName?.lowercase() ?: return@any false
             // Extract the local resource name after `:id/` if present.
